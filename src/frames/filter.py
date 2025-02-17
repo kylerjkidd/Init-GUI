@@ -1,6 +1,8 @@
 # src/frames/filter.py
 import customtkinter
 import tkinter
+import time
+from utils.logger import logger, LogLevel
 
 class FilterFrame(customtkinter.CTkFrame):
     def __init__(self, master, serial_handler=None, **kwargs):
@@ -46,12 +48,12 @@ class FilterFrame(customtkinter.CTkFrame):
 
         # Vertical sliders
         slider_configs = [
-            ("cutoff_slider", "Cut = ", "127"),
-            ("resonance_slider", "Res = ", "127"),
-            ("cv_intensity_slider", "CV = ", "127")
+            ("cutoff_slider", "Cut = ", "127", "cutoff_label"),
+            ("resonance_slider", "Res = ", "127", "resonance_label"),
+            ("cv_intensity_slider", "CV = ", "127", "cv_intensity_label")
         ]
 
-        for idx, (slider_name, label_text, initial_value) in enumerate(slider_configs):
+        for idx, (slider_name, label_text, initial_value, label_name) in enumerate(slider_configs):
             slider = customtkinter.CTkSlider(
                 control_frame,
                 from_=0,
@@ -71,7 +73,7 @@ class FilterFrame(customtkinter.CTkFrame):
                 anchor="center"
             )
             label.grid(row=1, column=idx, padx=5, pady=(0, 5))
-            setattr(self, f"{slider_name.split('_')[0]}_label", label)
+            setattr(self, label_name, label)  # Use the explicit label name
 
         # CV Source combo box
         cv_frame = customtkinter.CTkFrame(control_frame)
@@ -117,19 +119,32 @@ class FilterFrame(customtkinter.CTkFrame):
         
         try:
             # Send commands through serial handler
-            self.serial_handler.send_serial(ord('F'), 1, values['cutoff'])
-            self.serial_handler.send_serial(ord('F'), 2, values['resonance'])
-            self.serial_handler.send_serial(ord('F'), 3, values['cv_intensity'])
-            self.serial_handler.send_serial(ord('F'), 4, values['cv_source'])
+            self.serial_handler.send_serial(ord('S'), ord('5'), 1) # suppress responses until end of frame
+            time.sleep(0.01) # delay 10ms
+
+            self.serial_handler.send_serial(ord('F'), ord('1'), values['cutoff'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('F'), ord('2'), values['resonance'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('F'), ord('3'), values['cv_intensity'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('F'), ord('4'), values['cv_source'])
+            time.sleep(0.01) # delay 10ms
+
+            self.serial_handler.send_serial(ord('S'), ord('5'), 0) # enable responses
             
             print("Filter values sent:", values)
+            logger.info("Sent Filter values: " + str(values))
         except Exception as e:
             print("Error sending filter values:", e)
 
     def get_values(self):
         """Return current values of all controls"""
         # Map CV source string to integer value
-        cv_source_map = {"OFF": 0, "LFO": 1, "ENV": 2}
+        cv_source_map = {"OFF": 1, "LFO": 2, "ENV": 3}
         
         return {
             'cutoff': int(self.cutoff_slider.get()),
@@ -137,3 +152,20 @@ class FilterFrame(customtkinter.CTkFrame):
             'cv_intensity': int(self.cv_intensity_slider.get()),
             'cv_source': cv_source_map[self.cv_source_var.get()]
         }
+    
+    def set_values(self, settings):
+        """Update filter UI components with received values"""
+        cv_source_map_reverse = {1: "OFF", 2: "LFO", 3: "ENV"}
+        
+        self.cv_source_var.set(cv_source_map_reverse[settings['cv_source']])
+        
+        self.cutoff_slider.set(settings['cutoff'])
+        self.cutoff_slider.update()
+        
+        self.resonance_slider.set(settings['resonance'])
+        self.resonance_slider.update()
+        
+        self.cv_intensity_slider.set(settings['cv_intensity'])
+        self.cv_intensity_slider.update()
+        
+        self.update_labels()

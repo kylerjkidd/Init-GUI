@@ -159,7 +159,10 @@ class App(customtkinter.CTk):
         self.oscillator2.grid(row=0, column=1, padx=(20, 0), pady=(20, 0), sticky="nsew")
 
         # Filter
-        self.filter = FilterFrame(self.scrollbarframe)
+        self.filter = FilterFrame(
+            self.scrollbarframe,
+            serial_handler=self.serial_handler
+        )
         self.filter.grid(row=0, column=2, columnspan=2, padx=(20, 10), pady=(20, 0), sticky="nsew")
 
         # LFO Frame
@@ -244,13 +247,16 @@ class App(customtkinter.CTk):
             # Send preset save command
             self.serial_handler.send_serial(ord('P'), ord('1'), preset_map[self.preset_combobox.get()]) 
             print("Preset saved to slot", preset_map[self.preset_combobox.get()])
+            logger.info("Preset saved to slot " + str(preset_map[self.preset_combobox.get()]))
         except Exception as e:
             print("Error saving preset:", e)   
-    
+            logger.error("Error saving preset: " + str(e))
+
     def load_preset(self):
         """Load selected preset settings"""
         if not self.serial_handler.ser:
             print("No serial connection available")
+            logger.error("No serial connection available")
             return
         
         # Convert waveform selection to number
@@ -260,8 +266,10 @@ class App(customtkinter.CTk):
             # Send preset load command
             self.serial_handler.send_serial(ord('P'), ord('2'), preset_map[self.preset_combobox.get()]) 
             print("Preset loaded from slot", preset_map[self.preset_combobox.get()])
+            logger.info("Preset loaded from slot " + str(preset_map[self.preset_combobox.get()]))
         except Exception as e:
             print("Error loading preset:", e)   
+            logger.error("Error saving preset: " + str(e))
 
         # delay 100ms
         time.sleep(0.25)
@@ -272,13 +280,16 @@ class App(customtkinter.CTk):
             self.read_synth_parameters()
 
             print("Reading preset data from serial bus")
+            logger.info("Reading preset data from serial bus")
         except Exception as e:
-            print("Error loading preset:", e)
+            print("Error loading preset: ", e)
+            logger.error("Error saving preset: " + str(e))
       
     def initialize_synth(self):
         """Initialize synthesizer with default settings"""
         if not self.serial_handler.ser:
             print("No serial connection available")
+            logger.error("No serial connection available")          
             return
             
         try:
@@ -286,33 +297,38 @@ class App(customtkinter.CTk):
             self.serial_handler.send_serial(ord('I'), 0, 0)  # Example init command
 
             # delay 100ms
-            time.sleep(0.25)
+            time.sleep(0.1)
 
             # Read synthesizer parameters to the PC
             self.read_synth_parameters()
 
             print("Synthesizer initialized")
+            logger.info("Synthesizer initialized")
         except Exception as e:
-            print("Error initializing synthesizer:", e)   
+            print("Error initializing synthesizer:", e)
+            logger.error("Error saving preset: " + str(e))   
 
     def load_from_synth(self):
         """Load current synthesizer settings"""
         if not self.serial_handler.ser:
             print("No serial connection available")
+            logger.error("No serial connection available")          
             return
             
         try:
             self.serial_handler.send_serial(ord('S'), ord('8'), ord('1'))  # Dummy command
 
             # delay 100ms
-            time.sleep(0.25)
+            time.sleep(0.1)
 
             # Read synthesizer parameters to the PC
             self.read_synth_parameters()
 
             print("Synthesizer settings loaded")
+            logger.info("Synthesizer settings loaded")
         except Exception as e:
-            print("Error loading from synthesizer:", e)  
+            print("Error loading from synthesizer:", e)
+            logger.error("Error saving preset: " + str(e))  
 
     def setup_preset_controls(self):
         """Set up preset saving and loading controls"""

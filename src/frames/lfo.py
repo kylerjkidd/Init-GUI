@@ -1,6 +1,8 @@
 # src/frames/lfo.py
 import customtkinter
 import tkinter
+import time
+from utils.logger import logger, LogLevel
 
 class LFOFrame(customtkinter.CTkFrame):
     def __init__(self, master, serial_handler=None, **kwargs):
@@ -8,7 +10,7 @@ class LFOFrame(customtkinter.CTkFrame):
         
         self.serial_handler = serial_handler
         
-        # Configure grid layout
+        # Configure grid
         self.grid_columnconfigure((0, 1), weight=1)
         self.grid_rowconfigure((0, 1), weight=0)
 
@@ -39,13 +41,15 @@ class LFOFrame(customtkinter.CTkFrame):
         self.submit_button.grid(row=0, column=1, padx=5, pady=2, sticky="e")
 
     def _create_control_frame(self):
-        """Create frame for frequency slider and waveform selection"""
+        """Create frame for sliders and waveform selection"""
         control_frame = customtkinter.CTkFrame(self)
         control_frame.grid(row=1, column=0, columnspan=2, sticky="nsew", padx=5, pady=(0, 5))
         control_frame.grid_columnconfigure((0, 1), weight=1)
 
-        # Frequency slider
-        self.frequency_slider = customtkinter.CTkSlider(
+        # Vertical slider
+        slider_config = ("frequency_slider", "Freq = ", "127", "frequency_label")
+        
+        slider = customtkinter.CTkSlider(
             control_frame,
             from_=0,
             to=255,
@@ -54,18 +58,19 @@ class LFOFrame(customtkinter.CTkFrame):
             command=self.update_labels,
             height=150
         )
-        self.frequency_slider.grid(row=0, column=0, padx=5, pady=(5, 0), sticky="ns")
-        
-        # Frequency label
-        self.frequency_label = customtkinter.CTkLabel(
+        slider.grid(row=0, column=0, padx=5, pady=(5, 0), sticky="ns")
+        setattr(self, slider_config[0], slider)
+
+        label = customtkinter.CTkLabel(
             control_frame,
-            text="Freq = 000",
+            text=f"{slider_config[1]}{slider_config[2]}",
             width=80,
             anchor="center"
         )
-        self.frequency_label.grid(row=1, column=0, padx=5, pady=(0, 5))
+        label.grid(row=1, column=0, padx=5, pady=(0, 5))
+        setattr(self, slider_config[3], label)
 
-        # Waveform section with label
+        # Waveform frame
         wave_frame = customtkinter.CTkFrame(control_frame)
         wave_frame.grid(row=0, column=1, padx=5, pady=5, sticky="n")
         
@@ -87,7 +92,7 @@ class LFOFrame(customtkinter.CTkFrame):
         self.waveform_combo.grid(row=1, column=0, padx=5, pady=0)
 
     def update_labels(self, _=None):
-        """Update frequency slider label"""
+        """Update all slider labels"""
         self.frequency_label.configure(
             text=f"Freq = {int(self.frequency_slider.get()):03d}"
         )
@@ -103,31 +108,40 @@ class LFOFrame(customtkinter.CTkFrame):
         
         try:
             # Send commands through serial handler
-            self.serial_handler.send_serial(ord('L'), 1, values['frequency'])
-            self.serial_handler.send_serial(ord('L'), 2, values['waveform'])
+            self.serial_handler.send_serial(ord('S'), ord('5'), 1)  # suppress responses until end of frame
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('L'), ord('1'), values['frequency'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('L'), ord('2'), values['waveform'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('S'), ord('5'), 0)  # enable responses
             
             print("LFO values sent:", values)
+            logger.info("Sent LFO values: " + str(values))
         except Exception as e:
             print("Error sending LFO values:", e)
+            logger.error(f"Error sending LFO values: {str(e)}")
 
     def get_values(self):
         """Return current values of all controls"""
         # Map waveform string to integer value
         waveform_map = {"OFF": 0, "SQUARE": 1, "TRIANGLE": 2}
+        
         return {
             'frequency': int(self.frequency_slider.get()),
             'waveform': waveform_map[self.waveform_var.get()]
         }
-
-    def set_values(self, values):
-        """Set values for all controls"""
-        try:
-            if 'frequency' in values:
-                self.frequency_slider.set(values['frequency'])
-            if 'waveform' in values:
-                # Map integer value back to string
-                waveform_map = {0: "OFF", 1: "SQUARE", 2: "TRIANGLE"}
-                self.waveform_var.set(waveform_map[values['waveform']])
-            self.update_labels()
-        except Exception as e:
-            print("Error setting LFO values:", e)
+    
+    def set_values(self, settings):
+        """Update LFO UI components with received values"""
+        waveform_map_reverse = {0: "OFF", 1: "SQUARE", 2: "TRIANGLE"}
+        
+        self.waveform_var.set(waveform_map_reverse[settings['waveform']])
+        
+        self.frequency_slider.set(settings['frequency'])
+        self.frequency_slider.update()
+        
+        self.update_labels()

@@ -2,6 +2,7 @@
 import customtkinter
 import tkinter
 import time
+from utils.logger import logger, LogLevel
 
 class OscillatorFrame(customtkinter.CTkFrame):
     def __init__(self, master, title, serial_handler=None, **kwargs):
@@ -164,7 +165,6 @@ class OscillatorFrame(customtkinter.CTkFrame):
         self.detune_label.configure(text=f"Det = {int(self.detune_slider.get()-100)}")
         self.volume_value.configure(text=f"{int(100*self.volume_slider.get()/63)}%")
         self.phase_value.configure(text=f"{int(self.phase_slider.get()-90)}{degree_sign}")
-        #self.duty_value.configure(text=f"{int(100*(self.duty_slider.get()+1)/100)}%")
         self.duty_value.configure(text=f"{round((self.duty_slider.get()+1))}%")
 
     def submit(self):
@@ -191,6 +191,9 @@ class OscillatorFrame(customtkinter.CTkFrame):
 
         # Send commands through serial handler
         try:
+            self.serial_handler.send_serial(ord('S'), ord('5'), 1) # suppress responses until end of frame
+            time.sleep(0.01) # delay 10ms
+
             self.serial_handler.send_serial(ord(frame_command), ord('1'), values['semitone'])
             time.sleep(0.01) # delay 10ms
 
@@ -207,8 +210,13 @@ class OscillatorFrame(customtkinter.CTkFrame):
             time.sleep(0.01) # delay 10ms
 
             self.serial_handler.send_serial(ord(frame_command), ord('6'), values['phase'])
+            time.sleep(0.01) # delay 10ms
+
+            self.serial_handler.send_serial(ord('S'), ord('5'), 0) # enable responses
 
             print(f"Sent {self.title} values:", values)
+            logger.info("Sent " + str(self.title) + " values: " + str(values))
+
         except Exception as e:
             print(f"Error sending {self.title} values:", e)
 

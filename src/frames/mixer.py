@@ -1,6 +1,8 @@
 # src/frames/mixer.py
 import customtkinter
 import tkinter
+import time
+from utils.logger import logger, LogLevel
 
 class MixerFrame(customtkinter.CTkFrame):
     def __init__(self, master, serial_handler=None, **kwargs):
@@ -8,7 +10,7 @@ class MixerFrame(customtkinter.CTkFrame):
         
         self.serial_handler = serial_handler
         
-        # Configure grid layout
+        # Configure grid
         self.grid_columnconfigure((0, 1), weight=1)
         self.grid_rowconfigure((0, 1, 2), weight=0)
 
@@ -45,13 +47,13 @@ class MixerFrame(customtkinter.CTkFrame):
         control_frame.grid(row=1, column=0, columnspan=2, sticky="nsew", padx=5, pady=(0, 5))
         control_frame.grid_columnconfigure((0, 1), weight=1)
 
-        # Create sliders
+        # Vertical sliders
         slider_configs = [
-            ("dac_slider", "DAC", "000"),
-            ("filter_slider", "Filter", "000")
+            ("dac_slider", "DAC", "50%", "dac_label"),
+            ("filter_slider", "Filter", "50%", "filter_label")
         ]
 
-        for idx, (slider_name, label_text, initial_value) in enumerate(slider_configs):
+        for idx, (slider_name, label_text, initial_value, label_name) in enumerate(slider_configs):
             slider = customtkinter.CTkSlider(
                 control_frame,
                 from_=0,
@@ -74,14 +76,14 @@ class MixerFrame(customtkinter.CTkFrame):
             header_label.grid(row=1, column=idx, padx=5, pady=(0, 5))
 
             # Add value labels
-            value_label = customtkinter.CTkLabel(
+            label = customtkinter.CTkLabel(
                 control_frame,
-                text=f"{initial_value}%",
+                text=f"{label_text} = {initial_value}",
                 width=80,
                 anchor="center"
             )
-            value_label.grid(row=2, column=idx, padx=5, pady=(0, 5))
-            setattr(self, f"{slider_name.split('_')[0]}_value", value_label)
+            label.grid(row=2, column=idx, padx=5, pady=(0, 5))
+            setattr(self, label_name, label)
 
     def _create_switch_frame(self):
         """Create frame for velocity switch"""
@@ -91,7 +93,7 @@ class MixerFrame(customtkinter.CTkFrame):
 
         switch_container = customtkinter.CTkFrame(switch_frame)
         switch_container.grid(row=0, column=0, padx=5, pady=5)
-        switch_container.grid_columnconfigure(1, weight=0)  # Don't expand the label column
+        switch_container.grid_columnconfigure(1, weight=0)
 
         self.velocity_switch = customtkinter.CTkSwitch(
             switch_container,
@@ -110,9 +112,13 @@ class MixerFrame(customtkinter.CTkFrame):
         label.grid(row=0, column=1, padx=5, pady=5, sticky="w")
 
     def update_labels(self, _=None):
-        """Update value labels for sliders"""
-        self.dac_value.configure(text=f"{int(100*self.dac_slider.get()/255):03d}%")
-        self.filter_value.configure(text=f"{int(100*self.filter_slider.get()/255):03d}%")
+        """Update all slider labels"""
+        self.dac_label.configure(
+            text=f"DAC = {round(100*self.dac_slider.get()/255)}%"
+        )
+        self.filter_label.configure(
+            text=f"Filter = {round(100*self.filter_slider.get()/255)}%"
+        )
 
     def submit(self):
         """Handle submit button click"""
@@ -120,16 +126,30 @@ class MixerFrame(customtkinter.CTkFrame):
             print("No serial handler connected")
             return
 
+        # Get all current values
         values = self.get_values()
         
         try:
-            self.serial_handler.send_serial(ord('X'), 1, values['dac_out'])
-            self.serial_handler.send_serial(ord('X'), 2, values['filter_out'])
-            self.serial_handler.send_serial(ord('X'), 3, values['velocity_enable'])
+            # Send commands through serial handler
+            self.serial_handler.send_serial(ord('S'), ord('5'), 1)  # suppress responses until end of frame
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('M'), ord('1'), values['dac_out'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('M'), ord('2'), values['filter_out'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('M'), ord('3'), values['velocity_enable'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('S'), ord('5'), 0)  # enable responses
             
             print("Mixer values sent:", values)
+            logger.info("Sent Mixer values: " + str(values))
         except Exception as e:
             print("Error sending mixer values:", e)
+            logger.error(f"Error sending mixer values: {str(e)}")
 
     def get_values(self):
         """Return current values of all controls"""
@@ -138,16 +158,15 @@ class MixerFrame(customtkinter.CTkFrame):
             'filter_out': int(self.filter_slider.get()),
             'velocity_enable': int(self.velocity_switch.get())
         }
-
-    def set_values(self, values):
-        """Set values for all controls"""
-        try:
-            if 'dac_out' in values:
-                self.dac_slider.set(values['dac_out'])
-            if 'filter_out' in values:
-                self.filter_slider.set(values['filter_out'])
-            if 'velocity_enable' in values:
-                self.velocity_switch.select() if values['velocity_enable'] else self.velocity_switch.deselect()
-            self.update_labels()
-        except Exception as e:
-            print("Error setting mixer values:", e)
+    
+    def set_values(self, settings):
+        """Update mixer UI components with received values"""
+        self.dac_slider.set(settings['dac_out'])
+        self.dac_slider.update()
+        
+        self.filter_slider.set(settings['filter_out'])
+        self.filter_slider.update()
+        
+        self.velocity_switch.select() if settings['velocity_enable'] else self.velocity_switch.deselect()
+        
+        self.update_labels()

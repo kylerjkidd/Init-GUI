@@ -1,6 +1,8 @@
 # src/frames/envelope.py
 import customtkinter
 import tkinter
+import time
+from utils.logger import logger, LogLevel
 
 class EnvelopeFrame(customtkinter.CTkFrame):
     def __init__(self, master, serial_handler=None, **kwargs):
@@ -8,7 +10,7 @@ class EnvelopeFrame(customtkinter.CTkFrame):
         
         self.serial_handler = serial_handler
         
-        # Configure grid layout
+        # Configure grid
         self.grid_columnconfigure((0, 1), weight=1)
         self.grid_rowconfigure((0, 1, 2), weight=0)
 
@@ -45,14 +47,14 @@ class EnvelopeFrame(customtkinter.CTkFrame):
         control_frame.grid(row=1, column=0, columnspan=2, sticky="nsew", padx=5, pady=(0, 5))
         control_frame.grid_columnconfigure((0, 1, 2), weight=1)
 
-        # Create sliders
+        # Vertical sliders
         slider_configs = [
-            ("attack_slider", "A = ", "000"),
-            ("decay_sustain_slider", "D/S = ", "000"),
-            ("release_slider", "R = ", "000")
+            ("attack_slider", "A = ", "127", "attack_label"),
+            ("decay_sustain_slider", "D/S = ", "127", "decay_sustain_label"),
+            ("release_slider", "R = ", "127", "release_label")
         ]
 
-        for idx, (slider_name, label_text, initial_value) in enumerate(slider_configs):
+        for idx, (slider_name, label_text, initial_value, label_name) in enumerate(slider_configs):
             slider = customtkinter.CTkSlider(
                 control_frame,
                 from_=0,
@@ -72,7 +74,7 @@ class EnvelopeFrame(customtkinter.CTkFrame):
                 anchor="center"
             )
             label.grid(row=1, column=idx, padx=5, pady=(0, 5))
-            setattr(self, f"{slider_name.split('_')[0]}_label", label)
+            setattr(self, label_name, label)
 
     def _create_switch_frame(self):
         """Create frame for switches in a horizontal layout"""
@@ -89,7 +91,7 @@ class EnvelopeFrame(customtkinter.CTkFrame):
         for idx, (text, switch_name) in enumerate(switches):
             switch_container = customtkinter.CTkFrame(switch_frame)
             switch_container.grid(row=0, column=idx, padx=5, pady=5)
-            switch_container.grid_columnconfigure(1, weight=0)  # Don't expand the label column
+            switch_container.grid_columnconfigure(1, weight=0)
 
             switch = customtkinter.CTkSwitch(
                 switch_container,
@@ -110,9 +112,15 @@ class EnvelopeFrame(customtkinter.CTkFrame):
 
     def update_labels(self, _=None):
         """Update all slider labels"""
-        self.attack_label.configure(text=f"A = {int(self.attack_slider.get()):03d}")
-        self.decay_sustain_label.configure(text=f"D/S = {int(self.decay_sustain_slider.get()):03d}")
-        self.release_label.configure(text=f"R = {int(self.release_slider.get()):03d}")
+        self.attack_label.configure(
+            text=f"A = {int(self.attack_slider.get()):03d}"
+        )
+        self.decay_sustain_label.configure(
+            text=f"D/S = {int(self.decay_sustain_slider.get()):03d}"
+        )
+        self.release_label.configure(
+            text=f"R = {int(self.release_slider.get()):03d}"
+        )
 
     def submit(self):
         """Handle submit button click"""
@@ -120,18 +128,36 @@ class EnvelopeFrame(customtkinter.CTkFrame):
             print("No serial handler connected")
             return
 
+        # Get all current values
         values = self.get_values()
         
         try:
-            self.serial_handler.send_serial(ord('E'), 1, values['attack'])
-            self.serial_handler.send_serial(ord('E'), 2, values['decay_sustain'])
-            self.serial_handler.send_serial(ord('E'), 3, values['release'])
-            self.serial_handler.send_serial(ord('E'), 4, values['inv_out'])
-            self.serial_handler.send_serial(ord('E'), 5, values['loop'])
+            # Send commands through serial handler
+            self.serial_handler.send_serial(ord('S'), ord('5'), 1)  # suppress responses until end of frame
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('E'), ord('1'), values['attack'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('E'), ord('2'), values['decay_sustain'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('E'), ord('3'), values['release'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('E'), ord('4'), values['inv_out'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('E'), ord('5'), values['loop'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('S'), ord('5'), 0)  # enable responses
             
             print("Envelope values sent:", values)
+            logger.info("Sent Envelope values: " + str(values))
         except Exception as e:
             print("Error sending envelope values:", e)
+            logger.error(f"Error sending envelope values: {str(e)}")
 
     def get_values(self):
         """Return current values of all controls"""
@@ -142,20 +168,21 @@ class EnvelopeFrame(customtkinter.CTkFrame):
             'inv_out': int(self.inv_out_switch.get()),
             'loop': int(self.loop_switch.get())
         }
+    
+    def set_values(self, settings):
+        """Update envelope UI components with received values"""
 
-    def set_values(self, values):
-        """Set values for all controls"""
-        try:
-            if 'attack' in values:
-                self.attack_slider.set(values['attack'])
-            if 'decay_sustain' in values:
-                self.decay_sustain_slider.set(values['decay_sustain'])
-            if 'release' in values:
-                self.release_slider.set(values['release'])
-            if 'inv_out' in values:
-                self.inv_out_switch.select() if values['inv_out'] else self.inv_out_switch.deselect()
-            if 'loop' in values:
-                self.loop_switch.select() if values['loop'] else self.loop_switch.deselect()
-            self.update_labels()
-        except Exception as e:
-            print("Error setting envelope values:", e)
+        self.attack_slider.set(settings['attack'])
+        self.attack_slider.update()
+        
+        self.decay_sustain_slider.set(settings['decay_sustain'])
+        self.decay_sustain_slider.update()
+        
+        self.release_slider.set(settings['release'])
+        self.release_slider.update()
+
+        self.inv_out_switch.select() if settings['inv_out'] else self.inv_out_switch.deselect()
+        
+        self.loop_switch.select() if settings['loop'] else self.loop_switch.deselect()
+            
+        self.update_labels()

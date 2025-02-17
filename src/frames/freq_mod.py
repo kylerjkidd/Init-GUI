@@ -1,6 +1,8 @@
 # src/frames/freq_mod.py
 import customtkinter
 import tkinter
+import time
+from utils.logger import logger, LogLevel
 
 class FreqModFrame(customtkinter.CTkFrame):
     def __init__(self, master, serial_handler=None, **kwargs):
@@ -8,7 +10,7 @@ class FreqModFrame(customtkinter.CTkFrame):
         
         self.serial_handler = serial_handler
         
-        # Configure grid layout
+        # Configure grid
         self.grid_columnconfigure((0, 1), weight=1)
         self.grid_rowconfigure((0, 1, 2), weight=0)
 
@@ -40,31 +42,33 @@ class FreqModFrame(customtkinter.CTkFrame):
         self.submit_button.grid(row=0, column=1, padx=5, pady=2, sticky="e")
 
     def _create_control_frame(self):
-        """Create frame for sliders"""
+        """Create frame for FM sliders"""
         control_frame = customtkinter.CTkFrame(self)
         control_frame.grid(row=1, column=0, columnspan=2, sticky="nsew", padx=5, pady=(0, 5))
         control_frame.grid_columnconfigure((0, 1, 2, 3), weight=1)
 
-        # Create FM1 and FM2 sliders
+        # Vertical sliders
         slider_configs = [
-            ("fm1_intensity_slider", "Int = ", "000"),
-            ("fm1_harmonic_slider", "Harm = ", "000"),
-            ("fm2_intensity_slider", "Int = ", "000"),
-            ("fm2_harmonic_slider", "Harm = ", "000")
+            ("fm1_index_slider", "Index = ", "1.5", "fm1_index_label"),
+            ("fm1_ratio_slider", "Ratio = ", "2.0", "fm1_ratio_label"),
+            ("fm2_index_slider", "Index = ", "1.5", "fm2_index_label"),
+            ("fm2_ratio_slider", "Ratio = ", "2.0", "fm2_ratio_label")
         ]
 
-        for idx, (slider_name, label_text, initial_value) in enumerate(slider_configs):
+        for idx, (slider_name, label_text, initial_value, label_name) in enumerate(slider_configs):
             slider = customtkinter.CTkSlider(
                 control_frame,
                 from_=0,
-                to=255,
-                number_of_steps=255,
+                to=42 if "index" in slider_name else 30,
+                number_of_steps=42 if "index" in slider_name else 30,
                 orientation="vertical",
                 command=self.update_labels,
                 height=150
             )
             slider.grid(row=0, column=idx, padx=5, pady=(5, 0), sticky="ns")
             setattr(self, slider_name, slider)
+
+            slider.set(15 if "index" in slider_name else 6)  # Set default value
 
             # Add FM1/FM2 group labels
             if idx == 0 or idx == 2:
@@ -82,7 +86,7 @@ class FreqModFrame(customtkinter.CTkFrame):
                 anchor="center"
             )
             label.grid(row=1, column=idx, padx=5, pady=(0, 5))
-            setattr(self, f"{slider_name.split('_')[0]}_label", label)
+            setattr(self, label_name, label)
 
     def _create_switch_frame(self):
         """Create frame for enable switches"""
@@ -90,7 +94,6 @@ class FreqModFrame(customtkinter.CTkFrame):
         switch_frame.grid(row=2, column=0, columnspan=2, sticky="nsew", padx=5, pady=(0, 5))
         switch_frame.grid_columnconfigure((0, 1), weight=1)
 
-        # Create switches in a horizontal layout with containers
         switches = [
             ("FM1", "fm1_switch"),
             ("FM2", "fm2_switch")
@@ -99,7 +102,7 @@ class FreqModFrame(customtkinter.CTkFrame):
         for idx, (text, switch_name) in enumerate(switches):
             switch_container = customtkinter.CTkFrame(switch_frame)
             switch_container.grid(row=0, column=idx, padx=5, pady=5)
-            switch_container.grid_columnconfigure(1, weight=0)  # Don't expand the label column
+            switch_container.grid_columnconfigure(1, weight=0)
 
             switch = customtkinter.CTkSwitch(
                 switch_container,
@@ -120,10 +123,31 @@ class FreqModFrame(customtkinter.CTkFrame):
 
     def update_labels(self, _=None):
         """Update all slider labels"""
-        self.fm1_intensity_label.configure(text=f"Int = {int(self.fm1_intensity_slider.get()):03d}")
-        self.fm1_harmonic_label.configure(text=f"Harm = {int(self.fm1_harmonic_slider.get()):03d}")
-        self.fm2_intensity_label.configure(text=f"Int = {int(self.fm2_intensity_slider.get()):03d}")
-        self.fm2_harmonic_label.configure(text=f"Harm = {int(self.fm2_harmonic_slider.get()):03d}")
+        def calculate_mod_index(value):
+            if value <= 20:  # 0-2 range with 0.10 steps
+                return round(value * 0.10, 2)
+            elif value <= 32:  # 2-5 range with 0.25 steps
+                return round(2 + (value - 20) * 0.25, 2)
+            else:  # 5-10 range with 0.50 steps
+                return round(5 + (value - 32) * 0.50, 2)
+
+        # FM1 labels
+        fm1_index = calculate_mod_index(self.fm1_index_slider.get())
+        self.fm1_index_label.configure(
+            text=f"Index = {fm1_index:.2f}"
+        )
+        self.fm1_ratio_label.configure(
+            text=f"Ratio = {(0.25 * self.fm1_ratio_slider.get() + 0.5):.2f}"
+        )
+
+        # FM2 labels
+        fm2_index = calculate_mod_index(self.fm2_index_slider.get())
+        self.fm2_index_label.configure(
+            text=f"Index = {fm2_index:.2f}"
+        )
+        self.fm2_ratio_label.configure(
+            text=f"Ratio = {(0.25 * self.fm2_ratio_slider.get() + 0.5):.2f}"
+        )
 
     def submit(self):
         """Handle submit button click"""
@@ -131,46 +155,66 @@ class FreqModFrame(customtkinter.CTkFrame):
             print("No serial handler connected")
             return
 
+        # Get all current values
         values = self.get_values()
         
         try:
-            self.serial_handler.send_serial(ord('M'), 1, values['fm1_intensity'])
-            self.serial_handler.send_serial(ord('M'), 2, values['fm1_harmonic'])
-            self.serial_handler.send_serial(ord('M'), 3, values['fm2_intensity'])
-            self.serial_handler.send_serial(ord('M'), 4, values['fm2_harmonic'])
-            self.serial_handler.send_serial(ord('M'), 5, values['fm1_enable'])
-            self.serial_handler.send_serial(ord('M'), 6, values['fm2_enable'])
+            # Send commands through serial handler
+            self.serial_handler.send_serial(ord('S'), ord('5'), 1)  # suppress responses until end of frame
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('Z'), ord('1'), values['fm1_enable'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('Z'), ord('2'), values['fm1_index'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('Z'), ord('3'), values['fm1_ratio'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('Z'), ord('4'), values['fm2_enable'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('Z'), ord('5'), values['fm2_index'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('Z'), ord('6'), values['fm2_ratio'])
+            time.sleep(0.01)  # delay 10ms
+            
+            self.serial_handler.send_serial(ord('S'), ord('5'), 0)  # enable responses
             
             print("Frequency modulation values sent:", values)
+            logger.info("Sent Frequency Modulation values: " + str(values))
         except Exception as e:
             print("Error sending frequency modulation values:", e)
+            logger.error(f"Error sending frequency modulation values: {str(e)}")
 
     def get_values(self):
         """Return current values of all controls"""
         return {
-            'fm1_intensity': int(self.fm1_intensity_slider.get()),
-            'fm1_harmonic': int(self.fm1_harmonic_slider.get()),
-            'fm2_intensity': int(self.fm2_intensity_slider.get()),
-            'fm2_harmonic': int(self.fm2_harmonic_slider.get()),
+            'fm1_index': int(self.fm1_index_slider.get()),
+            'fm1_ratio': int(self.fm1_ratio_slider.get()),
+            'fm2_index': int(self.fm2_index_slider.get()),
+            'fm2_ratio': int(self.fm2_ratio_slider.get()),
             'fm1_enable': int(self.fm1_switch.get()),
             'fm2_enable': int(self.fm2_switch.get())
         }
-
-    def set_values(self, values):
-        """Set values for all controls"""
-        try:
-            if 'fm1_intensity' in values:
-                self.fm1_intensity_slider.set(values['fm1_intensity'])
-            if 'fm1_harmonic' in values:
-                self.fm1_harmonic_slider.set(values['fm1_harmonic'])
-            if 'fm2_intensity' in values:
-                self.fm2_intensity_slider.set(values['fm2_intensity'])
-            if 'fm2_harmonic' in values:
-                self.fm2_harmonic_slider.set(values['fm2_harmonic'])
-            if 'fm1_enable' in values:
-                self.fm1_switch.select() if values['fm1_enable'] else self.fm1_switch.deselect()
-            if 'fm2_enable' in values:
-                self.fm2_switch.select() if values['fm2_enable'] else self.fm2_switch.deselect()
-            self.update_labels()
-        except Exception as e:
-            print("Error setting frequency modulation values:", e)
+    
+    def set_values(self, settings):
+        """Update FM UI components with received values"""
+        self.fm1_index_slider.set(settings['fm1_index'])
+        self.fm1_index_slider.update()
+        
+        self.fm1_ratio_slider.set(settings['fm1_ratio'])
+        self.fm1_ratio_slider.update()
+        
+        self.fm2_index_slider.set(settings['fm2_index'])
+        self.fm2_index_slider.update()
+        
+        self.fm2_ratio_slider.set(settings['fm2_ratio'])
+        self.fm2_ratio_slider.update()
+        
+        self.fm1_switch.select() if settings['fm1_enable'] else self.fm1_switch.deselect()
+        self.fm2_switch.select() if settings['fm2_enable'] else self.fm2_switch.deselect()
+        
+        self.update_labels()
