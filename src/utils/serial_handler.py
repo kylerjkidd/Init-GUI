@@ -37,7 +37,7 @@ class SerialHandler:
         except serial.SerialException as e:
             self.ser = None
             print(f"Failed to open serial connection on {com_port}: {e}")
-            logger.error("Failed to open serial connection on " + str(com_port) + " : " + str(e))
+            logger.debug("Failed to open serial connection on " + str(com_port) + " : " + str(e))
             return False
 
     def send_serial(self, byte1, byte2, byte3):

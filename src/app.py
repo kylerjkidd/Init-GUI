@@ -21,7 +21,7 @@ class App(customtkinter.CTk):
         self.serial_handler = SerialHandler()
         
         # Set up logging
-        logger.set_min_level(LogLevel.DEBUG)  # Set desired minimum log level
+        logger.set_min_level(LogLevel.INFO)  # Set desired minimum log level
         logger.add_callback(self.log_to_console)
 
         # Set up main window
@@ -29,9 +29,7 @@ class App(customtkinter.CTk):
         
         # Create main layout
         self.create_sidebar()
-        self.create_main_area()
-        self.create_console_output()
-        self.create_command_entry()
+        self.create_tabview()
         self.setup_frames()
 
     def setup_window(self):
@@ -50,6 +48,324 @@ class App(customtkinter.CTk):
         self.grid_rowconfigure((0, 1, 2), weight=1)
         self.grid_rowconfigure(3, weight=0)
         self.grid_rowconfigure(4, weight=0)
+
+    def create_tabview(self):
+        """Create tabview for multiple pages"""
+        self.tabview = customtkinter.CTkTabview(
+            self,
+            width=140,
+            corner_radius=0
+        )
+        self.tabview.grid(
+            row=0,
+            column=1,
+            columnspan=3,
+            rowspan=3,
+            padx=(20, 20),
+            pady=(20, 20),
+            sticky="nsew"
+        )
+
+        # Add tabs
+        self.tab_1 = self.tabview.add("Synthesizer")
+        self.tab_3 = self.tabview.add("Sequencer")  # New sequencer tab
+        self.tab_2 = self.tabview.add("Settings")
+
+        # Configure grid for tabs
+        self.tab_1.grid_columnconfigure((0, 1, 2, 3), weight=1)
+        self.tab_1.grid_rowconfigure((0, 1), weight=1)
+        
+        # Configure sequencer tab grid
+        self.tab_3.grid_columnconfigure((0, 1, 2, 3), weight=1)
+        self.tab_3.grid_rowconfigure((0, 1, 2), weight=1)
+        
+        self.tab_2.grid_columnconfigure(0, weight=1)
+        self.tab_2.grid_rowconfigure((0, 1, 2), weight=0)
+
+        # Create scrollable frame in first tab
+        self.scrollbarframe = customtkinter.CTkScrollableFrame(
+            self.tab_1,
+            corner_radius=0,
+            fg_color="transparent"
+        )
+        self.scrollbarframe.grid(
+            row=0,
+            column=0,
+            columnspan=4,
+            rowspan=2,
+            padx=(10, 10),
+            pady=(10, 10),
+            sticky="nsew"
+        )
+
+        # Configure scrollable frame grid
+        self.scrollbarframe.grid_columnconfigure((0, 1, 2, 3), weight=1)
+        self.scrollbarframe.grid_columnconfigure(8, weight=0)
+        self.scrollbarframe.grid_rowconfigure((0, 1), weight=1)
+        self.scrollbarframe.grid_rowconfigure(2, weight=0)
+
+        # Add content to sequencer tab
+        self.setup_sequencer_tab()
+
+        # Add content to settings tab
+        self.setup_settings_tab()
+
+    def setup_sequencer_tab(self):
+        """Set up content for the Sequencer tab"""
+        # Create main frame for sequencer
+        self.sequencer_frame = customtkinter.CTkFrame(self.tab_3)
+        self.sequencer_frame.grid(
+            row=0,
+            column=0,
+            columnspan=4,
+            padx=20,
+            pady=20,
+            sticky="nsew"
+        )
+
+        # Sequencer title
+        self.sequencer_label = customtkinter.CTkLabel(
+            self.sequencer_frame,
+            text="Step Sequencer",
+            font=customtkinter.CTkFont(size=16, weight="bold")
+        )
+        self.sequencer_label.grid(row=0, column=0, padx=20, pady=(20, 10), sticky="w")
+
+        # Create grid for step buttons (4x16 grid for 16 steps)
+        self.step_buttons = []
+        for row in range(4):  # 4 voices/rows
+            row_buttons = []
+            for col in range(16):  # 16 steps
+                button = customtkinter.CTkButton(
+                    self.sequencer_frame,
+                    text="",
+                    width=40,
+                    height=40,
+                    fg_color="transparent",
+                    border_width=2,
+                    command=lambda r=row, c=col: self.toggle_step(r, c)
+                )
+                button.grid(row=row+1, column=col, padx=2, pady=2)
+                row_buttons.append({"button": button, "active": False})
+            self.step_buttons.append(row_buttons)
+
+        # Transport controls
+        self.transport_frame = customtkinter.CTkFrame(self.sequencer_frame)
+        self.transport_frame.grid(row=5, column=0, columnspan=16, pady=(20, 10), sticky="ew")
+
+        # Play button
+        self.play_button = customtkinter.CTkButton(
+            self.transport_frame,
+            text="Play",
+            width=100,
+            command=self.toggle_playback
+        )
+        self.play_button.grid(row=0, column=0, padx=10, pady=10)
+
+        # Stop button
+        self.stop_button = customtkinter.CTkButton(
+            self.transport_frame,
+            text="Stop",
+            width=100,
+            command=self.stop_sequence
+        )
+        self.stop_button.grid(row=0, column=1, padx=10, pady=10)
+
+        # Tempo slider
+        self.tempo_label = customtkinter.CTkLabel(
+            self.transport_frame,
+            text="Tempo (BPM):"
+        )
+        self.tempo_label.grid(row=0, column=2, padx=(20, 10), pady=10)
+
+        self.tempo_slider = customtkinter.CTkSlider(
+            self.transport_frame,
+            from_=40,
+            to=240,
+            number_of_steps=200,
+            width=200
+        )
+        self.tempo_slider.grid(row=0, column=3, padx=10, pady=10)
+        self.tempo_slider.set(120)  # Default tempo
+
+    def toggle_step(self, row, col):
+        """Toggle step button state"""
+        button_info = self.step_buttons[row][col]
+        button_info["active"] = not button_info["active"]
+        button_info["button"].configure(
+            fg_color=("gray75", "gray25") if button_info["active"] else "transparent"
+        )
+
+    def toggle_playback(self):
+        """Toggle sequence playback"""
+        # Implementation for starting/stopping sequence playback
+        pass
+
+    def stop_sequence(self):
+        """Stop sequence playback"""
+        # Implementation for stopping sequence
+        pass
+
+    def setup_settings_tab(self):
+            """Set up content for the Settings tab"""
+            # MIDI Settings Section
+            self.midi_label = customtkinter.CTkLabel(
+                self.tab_2,
+                text="MIDI Settings",
+                font=customtkinter.CTkFont(size=16, weight="bold")
+            )
+            self.midi_label.grid(row=0, column=0, padx=20, pady=(20, 10), sticky="w")
+
+            # MIDI Channel Selection
+            self.midi_channel_frame = customtkinter.CTkFrame(self.tab_2)
+            self.midi_channel_frame.grid(row=1, column=0, padx=20, pady=(0, 10), sticky="ew")
+            
+            self.midi_channel_label = customtkinter.CTkLabel(
+                self.midi_channel_frame,
+                text="MIDI Channel:"
+            )
+            self.midi_channel_label.grid(row=0, column=0, padx=10, pady=10)
+            
+            self.midi_channel_menu = customtkinter.CTkOptionMenu(
+                self.midi_channel_frame,
+                values=[str(i) for i in range(1, 17)],
+                width=100
+            )
+            self.midi_channel_menu.grid(row=0, column=1, padx=10, pady=10)
+            self.midi_channel_menu.set("1")
+
+            # System Settings Section
+            self.system_label = customtkinter.CTkLabel(
+                self.tab_2,
+                text="System Settings",
+                font=customtkinter.CTkFont(size=16, weight="bold")
+            )
+            self.system_label.grid(row=2, column=0, padx=20, pady=(20, 10), sticky="w")
+
+            # Create frame for system settings
+            self.system_frame = customtkinter.CTkFrame(self.tab_2)
+            self.system_frame.grid(row=3, column=0, padx=20, pady=(0, 20), sticky="ew")
+
+            # Add various system settings (checkboxes, sliders, etc.)
+            self.auto_connect_checkbox = customtkinter.CTkCheckBox(
+                self.system_frame,
+                text="Auto-connect on startup"
+            )
+            self.auto_connect_checkbox.grid(row=0, column=0, padx=20, pady=10, sticky="w")
+
+            self.debug_mode_checkbox = customtkinter.CTkCheckBox(
+                self.system_frame,
+                text="Enable debug mode"
+            )
+            self.debug_mode_checkbox.grid(row=1, column=0, padx=20, pady=10, sticky="w")
+
+            # Add Submit Settings button
+            self.submit_settings_button = customtkinter.CTkButton(
+                self.system_frame,
+                text="Save Settings",
+                command=self.submit_settings,
+                fg_color="transparent",
+                border_width=2,
+                text_color=("gray10", "#DCE4EE"),
+                width=200
+            )
+            self.submit_settings_button.grid(row=2, column=0, padx=20, pady=(10, 20), sticky="w")
+
+            # Configure tab grid to push console to bottom
+            self.tab_2.grid_rowconfigure(8, weight=1)  # Add empty row with weight to push console down
+            
+            # Console Section
+            self.console_label = customtkinter.CTkLabel(
+                self.tab_2,
+                text="Console Output",
+                font=customtkinter.CTkFont(size=16, weight="bold")
+            )
+            self.console_label.grid(row=9, column=0, columnspan=2, padx=20, pady=(20, 10), sticky="w")
+
+            # Console frame
+            self.console_frame = customtkinter.CTkFrame(self.tab_2)
+            self.console_frame.grid(
+                row=10,
+                column=0,
+                columnspan=2,  # Span both columns to match entry + button width
+                padx=20,
+                pady=(0, 10),
+                sticky="nsew"
+            )
+            self.console_frame.grid_columnconfigure(0, weight=1)  # Make console frame expandable
+            
+            # Add text widget for console output
+            self.console_output = customtkinter.CTkTextbox(
+                self.console_frame,
+                height=150,
+                wrap="word"
+            )
+            self.console_output.grid(row=0, column=0, padx=10, pady=10, sticky="nsew")
+            
+            # Make the text widget read-only
+            self.console_output.configure(state="disabled")
+
+            # Command Entry Section
+            # Configure grid for command entry row
+            self.tab_2.grid_columnconfigure(0, weight=1)  # Make entry box expand
+            self.tab_2.grid_columnconfigure(1, weight=0)  # Keep button at natural width
+
+            self.entry = customtkinter.CTkEntry(
+                self.tab_2,
+                placeholder_text="Manual Command Entry"
+            )
+            self.entry.grid(
+                row=11,
+                column=0,
+                padx=(20, 10),
+                pady=(0, 20),
+                sticky="ew"
+            )
+
+            self.main_button_1 = customtkinter.CTkButton(
+                master=self.tab_2,
+                text="SEND SERIAL COMMAND",
+                fg_color="transparent",
+                border_width=2,
+                text_color=("gray10", "#DCE4EE"),
+                command=self.send_manual_command,
+                width=200  # Fixed width for the button
+            )
+            self.main_button_1.grid(
+                row=11,
+                column=1,
+                padx=(0, 20),
+                pady=(0, 20),
+                sticky="e"
+            )
+
+    def submit_settings(self):
+        """Handle settings submission"""
+        if not self.serial_handler.ser:
+            print("No serial connection available")
+            logger.error("No serial connection available")
+            return
+            
+        try:
+            # Get MIDI channel
+            midi_channel = int(self.midi_channel_menu.get())
+            
+            # Get checkbox states
+            auto_connect = self.auto_connect_checkbox.get()
+            debug_mode = self.debug_mode_checkbox.get()
+            
+            # Send settings to serial handler
+            # Example command format: 'S' for settings, followed by specific setting IDs
+            self.serial_handler.send_serial(ord('S'), ord('1'), midi_channel)  # MIDI channel
+            self.serial_handler.send_serial(ord('S'), ord('2'), 1 if auto_connect else 0)  # Auto-connect setting
+            self.serial_handler.send_serial(ord('S'), ord('3'), 1 if debug_mode else 0)  # Debug mode setting
+            
+            print("Settings updated successfully")
+            logger.info("Settings updated successfully")
+            
+        except Exception as e:
+            print(f"Error updating settings: {e}")
+            logger.error(f"Error updating settings: {e}")
 
     def create_sidebar(self):
         """Create and configure sidebar"""
@@ -568,34 +884,6 @@ class App(customtkinter.CTk):
         self.console_output.insert("end", f"{message}\n")
         self.console_output.see("end")  # Scroll to bottom
         self.console_output.configure(state="disabled")
-
-    def create_command_entry(self):
-        """Create manual command entry area"""
-        self.entry = customtkinter.CTkEntry(self, placeholder_text="Manual Command Entry")
-        self.entry.grid(
-            row=4,
-            column=1,
-            columnspan=2,
-            padx=(20, 0),
-            pady=(20, 20),
-            sticky="nsew"
-        )
-
-        self.main_button_1 = customtkinter.CTkButton(
-            master=self,
-            text="SEND SERIAL COMMAND",
-            fg_color="transparent",
-            border_width=2,
-            text_color=("gray10", "#DCE4EE"),
-            command=self.send_manual_command
-        )
-        self.main_button_1.grid(
-            row=4,
-            column=3,
-            padx=(20, 20),
-            pady=(20, 20),
-            sticky="nsew"
-        )
 
     # Event handlers
     def scan_ports(self):
