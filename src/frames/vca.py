@@ -136,16 +136,16 @@ class VCAFrame(customtkinter.CTkFrame):
             self.serial_handler.send_serial(ord('S'), ord('5'), 1)  # suppress responses until end of frame
             time.sleep(0.01)  # delay 10ms
             
-            self.serial_handler.send_serial(ord('V'), ord('1'), values['cv_intensity'])
+            self.serial_handler.send_serial(ord('A'), ord('1'), values['cv_intensity'])
             time.sleep(0.01)  # delay 10ms
             
-            self.serial_handler.send_serial(ord('V'), ord('2'), values['offset'])
+            self.serial_handler.send_serial(ord('A'), ord('2'), values['offset'])
             time.sleep(0.01)  # delay 10ms
             
-            self.serial_handler.send_serial(ord('V'), ord('3'), values['cv_source'])
+            self.serial_handler.send_serial(ord('A'), ord('3'), values['cv_source'])
             time.sleep(0.01)  # delay 10ms
             
-            self.serial_handler.send_serial(ord('V'), ord('4'), values['bypass'])
+            self.serial_handler.send_serial(ord('A'), ord('4'), values['bypass'])
             time.sleep(0.01)  # delay 10ms
             
             self.serial_handler.send_serial(ord('S'), ord('5'), 0)  # enable responses

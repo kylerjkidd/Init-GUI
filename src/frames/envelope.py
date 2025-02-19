@@ -148,7 +148,7 @@ class EnvelopeFrame(customtkinter.CTkFrame):
             self.serial_handler.send_serial(ord('E'), ord('4'), values['inv_out'])
             time.sleep(0.01)  # delay 10ms
             
-            self.serial_handler.send_serial(ord('E'), ord('5'), values['loop'])
+            self.serial_handler.send_serial(ord('E'), ord('5'), values['env_loop'])
             time.sleep(0.01)  # delay 10ms
             
             self.serial_handler.send_serial(ord('S'), ord('5'), 0)  # enable responses
@@ -166,7 +166,7 @@ class EnvelopeFrame(customtkinter.CTkFrame):
             'decay_sustain': int(self.decay_sustain_slider.get()),
             'release': int(self.release_slider.get()),
             'inv_out': int(self.inv_out_switch.get()),
-            'loop': int(self.loop_switch.get())
+            'env_loop': int(self.loop_switch.get())
         }
     
     def set_values(self, settings):
@@ -183,6 +183,6 @@ class EnvelopeFrame(customtkinter.CTkFrame):
 
         self.inv_out_switch.select() if settings['inv_out'] else self.inv_out_switch.deselect()
         
-        self.loop_switch.select() if settings['loop'] else self.loop_switch.deselect()
+        self.loop_switch.select() if settings['env_loop'] else self.loop_switch.deselect()
             
         self.update_labels()

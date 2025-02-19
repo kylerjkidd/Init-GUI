@@ -111,10 +111,10 @@ class LFOFrame(customtkinter.CTkFrame):
             self.serial_handler.send_serial(ord('S'), ord('5'), 1)  # suppress responses until end of frame
             time.sleep(0.01)  # delay 10ms
             
-            self.serial_handler.send_serial(ord('L'), ord('1'), values['frequency'])
+            self.serial_handler.send_serial(ord('O'), ord('1'), values['frequency'])
             time.sleep(0.01)  # delay 10ms
             
-            self.serial_handler.send_serial(ord('L'), ord('2'), values['waveform'])
+            self.serial_handler.send_serial(ord('O'), ord('2'), values['waveform'])
             time.sleep(0.01)  # delay 10ms
             
             self.serial_handler.send_serial(ord('S'), ord('5'), 0)  # enable responses
@@ -128,7 +128,7 @@ class LFOFrame(customtkinter.CTkFrame):
     def get_values(self):
         """Return current values of all controls"""
         # Map waveform string to integer value
-        waveform_map = {"OFF": 0, "SQUARE": 1, "TRIANGLE": 2}
+        waveform_map = {"OFF": 1, "SQUARE": 2, "TRIANGLE": 3}
         
         return {
             'frequency': int(self.frequency_slider.get()),
@@ -137,7 +137,7 @@ class LFOFrame(customtkinter.CTkFrame):
     
     def set_values(self, settings):
         """Update LFO UI components with received values"""
-        waveform_map_reverse = {0: "OFF", 1: "SQUARE", 2: "TRIANGLE"}
+        waveform_map_reverse = {1: "OFF", 2: "SQUARE", 3: "TRIANGLE"}
         
         self.waveform_var.set(waveform_map_reverse[settings['waveform']])
         

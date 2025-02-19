@@ -12,6 +12,9 @@ from frames.envelope import EnvelopeFrame
 from frames.vca import VCAFrame
 from frames.freq_mod import FreqModFrame
 from frames.mixer import MixerFrame
+from frames.sequencer_tab import SequencerTab
+from frames.settings_tab import SettingsTab
+from frames.preset_controls import PresetControls
 
 class App(customtkinter.CTk):
     def __init__(self):
@@ -111,261 +114,20 @@ class App(customtkinter.CTk):
         self.setup_settings_tab()
 
     def setup_sequencer_tab(self):
-        """Set up content for the Sequencer tab"""
-        # Create main frame for sequencer
-        self.sequencer_frame = customtkinter.CTkFrame(self.tab_3)
-        self.sequencer_frame.grid(
-            row=0,
-            column=0,
-            columnspan=4,
-            padx=20,
-            pady=20,
-            sticky="nsew"
-        )
-
-        # Sequencer title
-        self.sequencer_label = customtkinter.CTkLabel(
-            self.sequencer_frame,
-            text="Step Sequencer",
-            font=customtkinter.CTkFont(size=16, weight="bold")
-        )
-        self.sequencer_label.grid(row=0, column=0, padx=20, pady=(20, 10), sticky="w")
-
-        # Create grid for step buttons (4x16 grid for 16 steps)
-        self.step_buttons = []
-        for row in range(4):  # 4 voices/rows
-            row_buttons = []
-            for col in range(16):  # 16 steps
-                button = customtkinter.CTkButton(
-                    self.sequencer_frame,
-                    text="",
-                    width=40,
-                    height=40,
-                    fg_color="transparent",
-                    border_width=2,
-                    command=lambda r=row, c=col: self.toggle_step(r, c)
-                )
-                button.grid(row=row+1, column=col, padx=2, pady=2)
-                row_buttons.append({"button": button, "active": False})
-            self.step_buttons.append(row_buttons)
-
-        # Transport controls
-        self.transport_frame = customtkinter.CTkFrame(self.sequencer_frame)
-        self.transport_frame.grid(row=5, column=0, columnspan=16, pady=(20, 10), sticky="ew")
-
-        # Play button
-        self.play_button = customtkinter.CTkButton(
-            self.transport_frame,
-            text="Play",
-            width=100,
-            command=self.toggle_playback
-        )
-        self.play_button.grid(row=0, column=0, padx=10, pady=10)
-
-        # Stop button
-        self.stop_button = customtkinter.CTkButton(
-            self.transport_frame,
-            text="Stop",
-            width=100,
-            command=self.stop_sequence
-        )
-        self.stop_button.grid(row=0, column=1, padx=10, pady=10)
-
-        # Tempo slider
-        self.tempo_label = customtkinter.CTkLabel(
-            self.transport_frame,
-            text="Tempo (BPM):"
-        )
-        self.tempo_label.grid(row=0, column=2, padx=(20, 10), pady=10)
-
-        self.tempo_slider = customtkinter.CTkSlider(
-            self.transport_frame,
-            from_=40,
-            to=240,
-            number_of_steps=200,
-            width=200
-        )
-        self.tempo_slider.grid(row=0, column=3, padx=10, pady=10)
-        self.tempo_slider.set(120)  # Default tempo
-
-    def toggle_step(self, row, col):
-        """Toggle step button state"""
-        button_info = self.step_buttons[row][col]
-        button_info["active"] = not button_info["active"]
-        button_info["button"].configure(
-            fg_color=("gray75", "gray25") if button_info["active"] else "transparent"
-        )
-
-    def toggle_playback(self):
-        """Toggle sequence playback"""
-        # Implementation for starting/stopping sequence playback
-        pass
-
-    def stop_sequence(self):
-        """Stop sequence playback"""
-        # Implementation for stopping sequence
-        pass
+        """Configure sequencer tab layout and components"""
+        # Initialize the sequencer tab with the correct parent and serial handler
+        self.sequencer_frame = SequencerTab(
+            parent=self.tab_3,  # Use the sequencer tab as parent
+            serial_handler=self.serial_handler
+        )    
 
     def setup_settings_tab(self):
-            """Set up content for the Settings tab"""
-            # MIDI Settings Section
-            self.midi_label = customtkinter.CTkLabel(
-                self.tab_2,
-                text="MIDI Settings",
-                font=customtkinter.CTkFont(size=16, weight="bold")
-            )
-            self.midi_label.grid(row=0, column=0, padx=20, pady=(20, 10), sticky="w")
-
-            # MIDI Channel Selection
-            self.midi_channel_frame = customtkinter.CTkFrame(self.tab_2)
-            self.midi_channel_frame.grid(row=1, column=0, padx=20, pady=(0, 10), sticky="ew")
-            
-            self.midi_channel_label = customtkinter.CTkLabel(
-                self.midi_channel_frame,
-                text="MIDI Channel:"
-            )
-            self.midi_channel_label.grid(row=0, column=0, padx=10, pady=10)
-            
-            self.midi_channel_menu = customtkinter.CTkOptionMenu(
-                self.midi_channel_frame,
-                values=[str(i) for i in range(1, 17)],
-                width=100
-            )
-            self.midi_channel_menu.grid(row=0, column=1, padx=10, pady=10)
-            self.midi_channel_menu.set("1")
-
-            # System Settings Section
-            self.system_label = customtkinter.CTkLabel(
-                self.tab_2,
-                text="System Settings",
-                font=customtkinter.CTkFont(size=16, weight="bold")
-            )
-            self.system_label.grid(row=2, column=0, padx=20, pady=(20, 10), sticky="w")
-
-            # Create frame for system settings
-            self.system_frame = customtkinter.CTkFrame(self.tab_2)
-            self.system_frame.grid(row=3, column=0, padx=20, pady=(0, 20), sticky="ew")
-
-            # Add various system settings (checkboxes, sliders, etc.)
-            self.auto_connect_checkbox = customtkinter.CTkCheckBox(
-                self.system_frame,
-                text="Auto-connect on startup"
-            )
-            self.auto_connect_checkbox.grid(row=0, column=0, padx=20, pady=10, sticky="w")
-
-            self.debug_mode_checkbox = customtkinter.CTkCheckBox(
-                self.system_frame,
-                text="Enable debug mode"
-            )
-            self.debug_mode_checkbox.grid(row=1, column=0, padx=20, pady=10, sticky="w")
-
-            # Add Submit Settings button
-            self.submit_settings_button = customtkinter.CTkButton(
-                self.system_frame,
-                text="Save Settings",
-                command=self.submit_settings,
-                fg_color="transparent",
-                border_width=2,
-                text_color=("gray10", "#DCE4EE"),
-                width=200
-            )
-            self.submit_settings_button.grid(row=2, column=0, padx=20, pady=(10, 20), sticky="w")
-
-            # Configure tab grid to push console to bottom
-            self.tab_2.grid_rowconfigure(8, weight=1)  # Add empty row with weight to push console down
-            
-            # Console Section
-            self.console_label = customtkinter.CTkLabel(
-                self.tab_2,
-                text="Console Output",
-                font=customtkinter.CTkFont(size=16, weight="bold")
-            )
-            self.console_label.grid(row=9, column=0, columnspan=2, padx=20, pady=(20, 10), sticky="w")
-
-            # Console frame
-            self.console_frame = customtkinter.CTkFrame(self.tab_2)
-            self.console_frame.grid(
-                row=10,
-                column=0,
-                columnspan=2,  # Span both columns to match entry + button width
-                padx=20,
-                pady=(0, 10),
-                sticky="nsew"
-            )
-            self.console_frame.grid_columnconfigure(0, weight=1)  # Make console frame expandable
-            
-            # Add text widget for console output
-            self.console_output = customtkinter.CTkTextbox(
-                self.console_frame,
-                height=150,
-                wrap="word"
-            )
-            self.console_output.grid(row=0, column=0, padx=10, pady=10, sticky="nsew")
-            
-            # Make the text widget read-only
-            self.console_output.configure(state="disabled")
-
-            # Command Entry Section
-            # Configure grid for command entry row
-            self.tab_2.grid_columnconfigure(0, weight=1)  # Make entry box expand
-            self.tab_2.grid_columnconfigure(1, weight=0)  # Keep button at natural width
-
-            self.entry = customtkinter.CTkEntry(
-                self.tab_2,
-                placeholder_text="Manual Command Entry"
-            )
-            self.entry.grid(
-                row=11,
-                column=0,
-                padx=(20, 10),
-                pady=(0, 20),
-                sticky="ew"
-            )
-
-            self.main_button_1 = customtkinter.CTkButton(
-                master=self.tab_2,
-                text="SEND SERIAL COMMAND",
-                fg_color="transparent",
-                border_width=2,
-                text_color=("gray10", "#DCE4EE"),
-                command=self.send_manual_command,
-                width=200  # Fixed width for the button
-            )
-            self.main_button_1.grid(
-                row=11,
-                column=1,
-                padx=(0, 20),
-                pady=(0, 20),
-                sticky="e"
-            )
-
-    def submit_settings(self):
-        """Handle settings submission"""
-        if not self.serial_handler.ser:
-            print("No serial connection available")
-            logger.error("No serial connection available")
-            return
-            
-        try:
-            # Get MIDI channel
-            midi_channel = int(self.midi_channel_menu.get())
-            
-            # Get checkbox states
-            auto_connect = self.auto_connect_checkbox.get()
-            debug_mode = self.debug_mode_checkbox.get()
-            
-            # Send settings to serial handler
-            # Example command format: 'S' for settings, followed by specific setting IDs
-            self.serial_handler.send_serial(ord('S'), ord('1'), midi_channel)  # MIDI channel
-            self.serial_handler.send_serial(ord('S'), ord('2'), 1 if auto_connect else 0)  # Auto-connect setting
-            self.serial_handler.send_serial(ord('S'), ord('3'), 1 if debug_mode else 0)  # Debug mode setting
-            
-            print("Settings updated successfully")
-            logger.info("Settings updated successfully")
-            
-        except Exception as e:
-            print(f"Error updating settings: {e}")
-            logger.error(f"Error updating settings: {e}")
+        """Configure settings tab layout and components"""
+        # Initialize the settings tab with the correct parent and serial handler
+        self.settings_frame = SettingsTab(
+            parent=self.tab_2,  # Use the sequencer tab as parent
+            serial_handler=self.serial_handler
+        )    
 
     def create_sidebar(self):
         """Create and configure sidebar"""
@@ -766,7 +528,7 @@ class App(customtkinter.CTk):
                     'lfo_waveform': data_buffer[offset + 7]
                 }
                 offset += 8
-                
+
                 # Oscillator settings (16 bytes total)
                 oscillator1_settings = {
                     'waveform': data_buffer[offset],
@@ -791,52 +553,95 @@ class App(customtkinter.CTk):
                 }
                 offset += 16
                 
-                # Remaining settings...
+                # Mixer settings (2 bytes total)
                 mixer_settings = {
-                    'dac_level': data_buffer[offset],
-                    'filter_level': data_buffer[offset + 1]
+                    'dac_out': data_buffer[offset],
+                    'filter_out': data_buffer[offset + 1],
+
+                    # velocity enable will be read on the last byte
+                    'velocity_enable': 0
                 }
                 offset += 2
                 
+                # Filter settings (5 bytes total)
                 filter_settings = {
                     'cv_enable': data_buffer[offset],
                     'cv_select': data_buffer[offset + 1],
+
                     'cv_intensity': data_buffer[offset + 2],
                     'cutoff': data_buffer[offset + 3],
-                    'resonance': data_buffer[offset + 4]
+                    'resonance': data_buffer[offset + 4],
+
+                    # cv_enable and cv_select are internal signals, use system byte for source
+                    'cv_source': system_settings['vcf_mod_source']
                 }
                 offset += 5
                 
+                # LFO settings (3 bytes total)
                 lfo_settings = {
                     'output_enable': data_buffer[offset],
-                    'waveform': data_buffer[offset + 1],
-                    'frequency': data_buffer[offset + 2]
+                    'output_waveform': data_buffer[offset + 1],
+
+                    'frequency': data_buffer[offset + 2],
+
+                    # output enable and waveform are internal signals, use system byte for source
+                    'waveform': system_settings['lfo_waveform']
                 }
                 offset += 3
-                
+
+                # VCA settings (6 bytes total)
                 vca_settings = {
                     'cv_enable': data_buffer[offset],
                     'cv_select': data_buffer[offset + 1],
                     'output_enable': data_buffer[offset + 2],
                     'output_select': data_buffer[offset + 3],
+
                     'cv_intensity': data_buffer[offset + 4],
-                    'offset': data_buffer[offset + 5]
+                    'offset': data_buffer[offset + 5],
+
+                    # cv enable, cv select, output enable and output select are internal signals, use system bytes for source
+                    'cv_source': system_settings['vca_mod_source'],
+                    'bypass': system_settings['vca_bypass']
                 }
                 offset += 6
                 
+                # Envelope settings (6 bytes total)
                 envelope_settings = {
                     'enable': data_buffer[offset],
                     'loop': data_buffer[offset + 1],
                     'invert': data_buffer[offset + 2],
+
                     'attack': data_buffer[offset + 3],
                     'release': data_buffer[offset + 4],
-                    'decay': data_buffer[offset + 5]
+                    'decay_sustain': data_buffer[offset + 5],
+
+                    # enable, loop, and invert are internal signals, use system bytes for source
+                    'env_loop': system_settings['env_loop_mode'],
+                    'inv_out': system_settings['env_invert_mode']
                 }
-                
+                offset += 1
+
+                # Frequency modulation settings
+                freq_mod_settings = {
+                    'fm1_enable': system_settings['fm1_enable'],
+                    'fm2_enable': system_settings['fm2_enable'],
+                    'fm1_index': oscillator1_settings['fm_index'],
+                    'fm1_ratio': oscillator1_settings['fm_harmonic'],
+                    'fm2_index': oscillator2_settings['fm_index'],
+                    'fm2_ratio': oscillator2_settings['fm_harmonic']
+                }
+
+                mixer_settings['velocity_setting'] = data_buffer[offset]
+
                 # Update synth parameters
                 self.oscillator1.set_values(oscillator1_settings)
                 self.oscillator2.set_values(oscillator2_settings)
-                # Add other parameter updates as needed
+                self.mixer.set_values(mixer_settings)
+                self.filter.set_values(filter_settings)
+                self.lfo.set_values(lfo_settings)
+                self.vca.set_values(vca_settings)
+                self.envelope.set_values(envelope_settings)
+                self.freq_mod.set_values(freq_mod_settings)
                 
                 return True
                 
@@ -880,10 +685,8 @@ class App(customtkinter.CTk):
 
     def log_to_console(self, message):
         """Add message to console output"""
-        self.console_output.configure(state="normal")
-        self.console_output.insert("end", f"{message}\n")
-        self.console_output.see("end")  # Scroll to bottom
-        self.console_output.configure(state="disabled")
+        if hasattr(self, 'settings_frame'):
+            self.settings_frame.write_to_console(message)
 
     # Event handlers
     def scan_ports(self):
