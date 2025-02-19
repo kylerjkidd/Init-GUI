@@ -14,7 +14,6 @@ from frames.freq_mod import FreqModFrame
 from frames.mixer import MixerFrame
 from frames.sequencer_tab import SequencerTab
 from frames.settings_tab import SettingsTab
-from frames.preset_controls import PresetControls
 
 class App(customtkinter.CTk):
     def __init__(self):
