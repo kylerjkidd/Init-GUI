@@ -5,15 +5,15 @@ import time
 from utils.logger import logger, LogLevel
 
 class SequencerTab:
-    def __init__(self, parent, serial_handler):
-        self.parent = parent
+    def __init__(self, master, serial_handler):
+        self.master = master
         self.serial_handler = serial_handler
         self.setup_sequencer_tab()
 
     def setup_sequencer_tab(self):
         """Set up content for the Sequencer tab"""
         # Create main frame for sequencer
-        self.sequencer_frame = customtkinter.CTkFrame(self.parent)
+        self.sequencer_frame = customtkinter.CTkFrame(self.master)
         self.sequencer_frame.grid(
             row=0,
             column=0,

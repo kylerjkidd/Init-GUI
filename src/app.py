@@ -70,7 +70,7 @@ class App(customtkinter.CTk):
 
         # Add tabs
         self.tab_1 = self.tabview.add("Synthesizer")
-        self.tab_3 = self.tabview.add("Sequencer")  # New sequencer tab
+        self.tab_3 = self.tabview.add("Sequencer")
         self.tab_2 = self.tabview.add("Settings")
 
         # Configure grid for tabs
@@ -114,18 +114,18 @@ class App(customtkinter.CTk):
 
     def setup_sequencer_tab(self):
         """Configure sequencer tab layout and components"""
-        # Initialize the sequencer tab with the correct parent and serial handler
+        # Initialize the sequencer tab with the correct master and serial handler
         self.sequencer_frame = SequencerTab(
-            parent=self.tab_3,  # Use the sequencer tab as parent
+            master=self.tab_3,  # Use the sequencer tab as master
             serial_handler=self.serial_handler
         )    
 
     def setup_settings_tab(self):
         """Configure settings tab layout and components"""
-        # Initialize the settings tab with the correct parent and serial handler
+        # Initialize the settings tab with the correct master and serial handler
         self.settings_frame = SettingsTab(
-            parent=self.tab_2,  # Use the sequencer tab as parent
-            serial_handler=self.serial_handler
+            master=self.tab_2,  # Use the settings tab as master
+            serial_handler=self.serial_handler,
         )    
 
     def create_sidebar(self):
@@ -393,7 +393,7 @@ class App(customtkinter.CTk):
             return
             
         try:
-            self.serial_handler.send_serial(ord('S'), ord('8'), ord('1'))  # Dummy command
+            self.serial_handler.send_serial(ord('S'), ord('9'), ord('1'))  # Dummy command
 
             # delay 100ms
             time.sleep(0.1)
@@ -472,13 +472,11 @@ class App(customtkinter.CTk):
         
         for attempt in range(MAX_RETRIES):
             try:
-                # Clear any existing data
-                #self.serial_handler.clear_serial_buffers()
                 
                 # Send preset load command and wait for acknowledgment
                 self.serial_handler.send_serial(ord('P'), ord('5'), 0)
                 response = self.serial_handler.ser.read(3)
-                
+
                 if not response or len(response) != 3:
                     raise Exception("No valid response received")
                     
@@ -515,8 +513,8 @@ class App(customtkinter.CTk):
                 # Parse the data buffer into settings
                 offset = 0
                 
-                # System settings (8 bytes)
-                system_settings = {
+                # Synth settings (8 bytes)
+                synth_settings = {
                     'vca_mod_source': data_buffer[offset],
                     'vca_bypass': data_buffer[offset + 1],
                     'vcf_mod_source': data_buffer[offset + 2],
@@ -572,7 +570,7 @@ class App(customtkinter.CTk):
                     'resonance': data_buffer[offset + 4],
 
                     # cv_enable and cv_select are internal signals, use system byte for source
-                    'cv_source': system_settings['vcf_mod_source']
+                    'cv_source': synth_settings['vcf_mod_source']
                 }
                 offset += 5
                 
@@ -584,7 +582,7 @@ class App(customtkinter.CTk):
                     'frequency': data_buffer[offset + 2],
 
                     # output enable and waveform are internal signals, use system byte for source
-                    'waveform': system_settings['lfo_waveform']
+                    'waveform': synth_settings['lfo_waveform']
                 }
                 offset += 3
 
@@ -599,8 +597,8 @@ class App(customtkinter.CTk):
                     'offset': data_buffer[offset + 5],
 
                     # cv enable, cv select, output enable and output select are internal signals, use system bytes for source
-                    'cv_source': system_settings['vca_mod_source'],
-                    'bypass': system_settings['vca_bypass']
+                    'cv_source': synth_settings['vca_mod_source'],
+                    'bypass': synth_settings['vca_bypass']
                 }
                 offset += 6
                 
@@ -615,15 +613,15 @@ class App(customtkinter.CTk):
                     'decay_sustain': data_buffer[offset + 5],
 
                     # enable, loop, and invert are internal signals, use system bytes for source
-                    'env_loop': system_settings['env_loop_mode'],
-                    'inv_out': system_settings['env_invert_mode']
+                    'env_loop': synth_settings['env_loop_mode'],
+                    'inv_out': synth_settings['env_invert_mode']
                 }
                 offset += 1
 
                 # Frequency modulation settings
                 freq_mod_settings = {
-                    'fm1_enable': system_settings['fm1_enable'],
-                    'fm2_enable': system_settings['fm2_enable'],
+                    'fm1_enable': synth_settings['fm1_enable'],
+                    'fm2_enable': synth_settings['fm2_enable'],
                     'fm1_index': oscillator1_settings['fm_index'],
                     'fm1_ratio': oscillator1_settings['fm_harmonic'],
                     'fm2_index': oscillator2_settings['fm_index'],
@@ -641,6 +639,75 @@ class App(customtkinter.CTk):
                 self.vca.set_values(vca_settings)
                 self.envelope.set_values(envelope_settings)
                 self.freq_mod.set_values(freq_mod_settings)
+                
+                return True
+                
+            except Exception as e:
+                print(f"Attempt {attempt + 1} failed: {str(e)}")
+                if attempt == MAX_RETRIES - 1:
+                    raise Exception(f"Failed to read parameters after {MAX_RETRIES} attempts")
+                time.sleep(0.1)  # Wait before retry
+
+    def read_system_parameters(self):
+        MAX_RETRIES = 3
+        SYNC_BYTE = 0x55  # Define a sync byte
+        
+        for attempt in range(MAX_RETRIES):
+            try:
+                
+                # Send preset load command and wait for acknowledgment
+                self.serial_handler.send_serial(ord('S'), ord('0'), 0)
+                    
+                # Wait for sync byte
+                sync = None
+                timeout_start = time.time()
+                while time.time() - timeout_start < 1.0:  # 1 second timeout
+                    if self.serial_handler.ser.in_waiting:
+                        sync = int.from_bytes(self.serial_handler.ser.read(1), 'big')
+                        if sync == SYNC_BYTE:
+                            break
+                    time.sleep(0.01)
+                    
+                print(sync)    
+
+                if sync != SYNC_BYTE:
+                    raise Exception("Failed to receive sync byte")
+
+                # Read length of incoming data
+                data_length = int.from_bytes(self.serial_handler.ser.read(2), 'big')
+                
+                # Read all data into buffer
+                data_buffer = self.serial_handler.ser.read(data_length)
+                if len(data_buffer) != data_length:
+                    raise Exception(f"Incomplete data received: {len(data_buffer)} != {data_length}")
+                
+                # Calculate running checksum
+                calculated_checksum = 0
+                for byte in data_buffer[:-1]:  # Exclude the checksum byte
+                    calculated_checksum ^= byte
+                
+                received_checksum = data_buffer[-1]
+                if calculated_checksum != received_checksum:
+                    raise Exception("Checksum mismatch")
+                
+                # Parse the data buffer into settings
+                offset = 0
+                
+                # System settings (8 bytes)
+                system_settings = {
+                    'major_version': data_buffer[offset],
+                    'minor_version': data_buffer[offset + 1],
+                    'revision': data_buffer[offset + 2],
+                    'serial_cmd_echo': data_buffer[offset + 3],
+                    'midi_tx_pol': data_buffer[offset + 4],
+                    'midi_tx_en': data_buffer[offset + 5],
+                    'write_protect': data_buffer[offset + 6],
+                    'midi_channel': data_buffer[offset + 7]
+                }
+                offset += 8
+
+                # Update system parameters
+                #self.oscillator1.set_values(oscillator1_settings)
                 
                 return True
                 
@@ -684,8 +751,8 @@ class App(customtkinter.CTk):
 
     def log_to_console(self, message):
         """Add message to console output"""
-        if hasattr(self, 'settings_frame'):
-            self.settings_frame.write_to_console(message)
+        if hasattr(self, 'settings_tab'): 
+            self.settings_tab.write_to_console(message)
 
     # Event handlers
     def scan_ports(self):
