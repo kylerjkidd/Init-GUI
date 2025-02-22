@@ -112,6 +112,15 @@ class App(customtkinter.CTk):
         # Add content to settings tab
         self.setup_settings_tab()
 
+    def log_to_console(self, message):
+        """Add message to console output"""
+        # This needs to target your settings tab's console output
+        if hasattr(self, 'settings_frame') and hasattr(self.settings_frame, 'write_to_console'):
+            self.settings_frame.write_to_console(message)
+        # Fallback to standard print if console isn't available yet
+        else:
+            print(message)    
+
     def setup_sequencer_tab(self):
         """Configure sequencer tab layout and components"""
         # Initialize the sequencer tab with the correct master and serial handler
@@ -127,6 +136,9 @@ class App(customtkinter.CTk):
             master=self.tab_2,  # Use the settings tab as master
             serial_handler=self.serial_handler,
         )    
+
+        logger.remove_callback(self.log_to_console)  # Remove the old callback
+        logger.add_callback(self.settings_frame.write_to_console)
 
     def create_sidebar(self):
         """Create and configure sidebar"""
@@ -317,17 +329,25 @@ class App(customtkinter.CTk):
 
             return
         
-        # Convert waveform selection to number
-        preset_map = {"Preset Slot 1": 0, "Preset Slot 2": 1, "Preset Slot 3": 2, "Preset Slot 4": 3, "Preset Slot 5": 4}
-            
-        try:
-            # Send preset save command
-            self.serial_handler.send_serial(ord('P'), ord('1'), preset_map[self.preset_combobox.get()]) 
-            print("Preset saved to slot", preset_map[self.preset_combobox.get()])
-            logger.info("Preset saved to slot " + str(preset_map[self.preset_combobox.get()]))
-        except Exception as e:
-            print("Error saving preset:", e)   
-            logger.error("Error saving preset: " + str(e))
+        settings = self.read_system_parameters(update=False)
+        current_write_protect = settings['write_protect']
+
+        if current_write_protect:
+            print("Please disable write protect in settings to save presets")
+            logger.error("Please disable write protect in settings to save presets")
+        else:
+        
+            # Convert waveform selection to number
+            preset_map = {"Preset Slot 1": 0, "Preset Slot 2": 1, "Preset Slot 3": 2, "Preset Slot 4": 3, "Preset Slot 5": 4}
+                
+            try:
+                # Send preset save command
+                self.serial_handler.send_serial(ord('P'), ord('1'), preset_map[self.preset_combobox.get()]) 
+                print("Preset saved to slot", preset_map[self.preset_combobox.get()])
+                logger.info("Preset saved to slot " + str(preset_map[self.preset_combobox.get()]))
+            except Exception as e:
+                print("Error saving preset:", e)   
+                logger.error("Error saving preset: " + str(e))
 
     def load_preset(self):
         """Load selected preset settings"""
@@ -405,7 +425,7 @@ class App(customtkinter.CTk):
             logger.info("Synthesizer settings loaded")
         except Exception as e:
             print("Error loading from synthesizer:", e)
-            logger.error("Error saving preset: " + str(e))  
+            logger.error("Error loading preset: " + str(e))  
 
     def setup_preset_controls(self):
         """Set up preset saving and loading controls"""
@@ -648,14 +668,19 @@ class App(customtkinter.CTk):
                     raise Exception(f"Failed to read parameters after {MAX_RETRIES} attempts")
                 time.sleep(0.1)  # Wait before retry
 
-    def read_system_parameters(self):
+    def read_system_parameters(self, update):
         MAX_RETRIES = 3
         SYNC_BYTE = 0x55  # Define a sync byte
         
         for attempt in range(MAX_RETRIES):
             try:
                 
-                # Send preset load command and wait for acknowledgment
+                self.serial_handler.send_serial(ord('S'), ord('9'), ord('1'))  # Dummy command
+
+                # delay 100ms
+                time.sleep(0.1)
+
+                # Send setting load command and wait for acknowledgment
                 self.serial_handler.send_serial(ord('S'), ord('0'), 0)
                     
                 # Wait for sync byte
@@ -706,8 +731,11 @@ class App(customtkinter.CTk):
                 }
                 offset += 8
 
-                # Update system parameters
-                #self.oscillator1.set_values(oscillator1_settings)
+                # Update system parameters or return them back to be read later
+                if update:
+                    self.settings_frame.settings_frame.set_values(system_settings)
+                else:
+                    return system_settings
                 
                 return True
                 
@@ -766,6 +794,9 @@ class App(customtkinter.CTk):
         """Connect to selected serial port"""
         port = self.combobox_1.get().strip()
         self.serial_handler.connect_with_port(port)
+
+        self.load_from_synth()
+        self.read_system_parameters(update=True)
 
     def send_manual_command(self):
         """Send manual command through serial port"""

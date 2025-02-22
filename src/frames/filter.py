@@ -140,6 +140,7 @@ class FilterFrame(customtkinter.CTkFrame):
             logger.info("Sent Filter values: " + str(values))
         except Exception as e:
             print("Error sending filter values:", e)
+            logger.error("Error sending filter values: " + str(e))
 
     def get_values(self):
         """Return current values of all controls"""

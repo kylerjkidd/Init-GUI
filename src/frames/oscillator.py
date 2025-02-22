@@ -211,14 +211,16 @@ class OscillatorFrame(customtkinter.CTkFrame):
 
             self.serial_handler.send_serial(ord(frame_command), ord('6'), values['phase'])
             time.sleep(0.01) # delay 10ms
-
+            
             self.serial_handler.send_serial(ord('S'), ord('5'), 0) # enable responses
+            time.sleep(0.01) # delay 10ms
 
             print(f"Sent {self.title} values:", values)
             logger.info("Sent " + str(self.title) + " values: " + str(values))
 
         except Exception as e:
             print(f"Error sending {self.title} values:", e)
+            logger.error("Error sending " + str(self.title) + " values: " + str(e))
 
     def get_values(self):
         """Return current values of all controls"""

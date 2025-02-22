@@ -1,6 +1,7 @@
 # src/utils/serial_handler.py
 import serial
 import serial.tools.list_ports
+from frames.settings_tab import SettingsFrame
 from utils.logger import logger, LogLevel
 
 class SerialHandler:
@@ -32,12 +33,12 @@ class SerialHandler:
             self.ser.set_buffer_size(rx_size=64, tx_size=64)
             
             print(f"Serial connection opened on {com_port} with baud rate {baud_rate}")
-            logger.info("Serial connection opened on " + str(com_port) + " with baud rate " + str(baud_rate))
+            logger.info("Serial connection opened on " + str(com_port) + " with baud rate: " + str(baud_rate))
             return True
         except serial.SerialException as e:
             self.ser = None
             print(f"Failed to open serial connection on {com_port}: {e}")
-            logger.debug("Failed to open serial connection on " + str(com_port) + " : " + str(e))
+            logger.error("Failed to open serial connection on " + str(com_port) + " : " + str(e))
             return False
 
     def send_serial(self, byte1, byte2, byte3):

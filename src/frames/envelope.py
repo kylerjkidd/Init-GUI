@@ -157,7 +157,7 @@ class EnvelopeFrame(customtkinter.CTkFrame):
             logger.info("Sent Envelope values: " + str(values))
         except Exception as e:
             print("Error sending envelope values:", e)
-            logger.error(f"Error sending envelope values: {str(e)}")
+            logger.error("Error sending envelope values: " + str(e))
 
     def get_values(self):
         """Return current values of all controls"""

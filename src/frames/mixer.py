@@ -149,7 +149,7 @@ class MixerFrame(customtkinter.CTkFrame):
             logger.info("Sent Mixer values: " + str(values))
         except Exception as e:
             print("Error sending mixer values:", e)
-            logger.error(f"Error sending mixer values: {str(e)}")
+            logger.error("Error sending mixer values: " + str(e))            
 
     def get_values(self):
         """Return current values of all controls"""

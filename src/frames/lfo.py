@@ -123,7 +123,8 @@ class LFOFrame(customtkinter.CTkFrame):
             logger.info("Sent LFO values: " + str(values))
         except Exception as e:
             print("Error sending LFO values:", e)
-            logger.error(f"Error sending LFO values: {str(e)}")
+            logger.error("Error sending LFO values: " + str(e))
+
 
     def get_values(self):
         """Return current values of all controls"""

@@ -187,7 +187,7 @@ class FreqModFrame(customtkinter.CTkFrame):
             logger.info("Sent Frequency Modulation values: " + str(values))
         except Exception as e:
             print("Error sending frequency modulation values:", e)
-            logger.error(f"Error sending frequency modulation values: {str(e)}")
+            logger.error("Error sending frequency modulation values: " + str(e))
 
     def get_values(self):
         """Return current values of all controls"""
