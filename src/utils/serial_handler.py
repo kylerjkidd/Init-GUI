@@ -45,6 +45,7 @@ class SerialHandler:
         if self.ser:
             command = chr(byte1) + chr(byte2) + chr(byte3)
             self.ser.write(command.encode('latin-1'))
+            #logger.info(command)
 
     def clear_serial_buffers(self):
         """Clear buffers with defined size and timeout"""

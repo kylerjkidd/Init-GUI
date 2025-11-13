@@ -3,6 +3,7 @@ import tkinter
 import tkinter.messagebox
 import customtkinter
 import time
+import serial  # Added for direct serial communication in validate_device
 from utils.serial_handler import SerialHandler
 from utils.logger import logger, LogLevel
 from frames.oscillator import OscillatorFrame
@@ -162,7 +163,7 @@ class App(customtkinter.CTk):
             text="─" * 20,  # Create a line with dashes
             font=customtkinter.CTkFont(size=12)
         )
-        self.separator_label.grid(row=4, column=0, padx=20, pady=(10, 10))
+        self.separator_label.grid(row=5, column=0, padx=20, pady=(10, 10))
         
         # Preset controls
         self.setup_preset_controls()
@@ -173,7 +174,7 @@ class App(customtkinter.CTk):
             text="─" * 20,
             font=customtkinter.CTkFont(size=12)
         )
-        self.separator_label2.grid(row=11, column=0, padx=20, pady=(10, 10))
+        self.separator_label2.grid(row=12, column=0, padx=20, pady=(10, 10))
         
         # Appearance controls
         self.setup_appearance_controls()
@@ -199,12 +200,117 @@ class App(customtkinter.CTk):
         else:
             self.combobox_1.set("Scan ports...")  # Prompt to scan if no ports available
 
+        # Add Auto Connect button
+        self.sidebar_button_auto = customtkinter.CTkButton(
+            self.sidebar_frame, 
+            text="Auto Connect",
+            command=self.auto_connect
+        )
+        self.sidebar_button_auto.grid(row=3, column=0, padx=20, pady=10)
+
         self.sidebar_button_2 = customtkinter.CTkButton(
             self.sidebar_frame, 
             text="Connect",
             command=self.connect_port
         )
-        self.sidebar_button_2.grid(row=3, column=0, padx=20, pady=10)
+        self.sidebar_button_2.grid(row=4, column=0, padx=20, pady=10)
+
+    def validate_device(self, port):
+        """
+        Validate device by sending 'S63' command and checking for 'INIT-xxx' response
+        Returns the serial number if valid, None otherwise
+        """
+        temp_serial = None
+        try:
+            # Create a temporary serial connection directly
+            temp_serial = serial.Serial(
+                port=port,
+                baudrate=115200,
+                bytesize=8,
+                parity=serial.PARITY_NONE,
+                stopbits=1,
+                timeout=1,
+                write_timeout=2
+            )
+            
+            # Clear any existing data in the buffer
+            temp_serial.reset_input_buffer()
+            time.sleep(0.1)
+            
+            # Send command to request serial number
+            temp_serial.write(b'S63')
+            time.sleep(0.3)  # Wait for response
+            
+            # Read response
+            if temp_serial.in_waiting:
+                response = temp_serial.read(temp_serial.in_waiting).decode('ascii', errors='ignore')
+                
+                # Check if response contains INIT-xxx pattern
+                if 'INIT-' in response:
+                    # Extract the serial number
+                    start_idx = response.find('INIT-')
+                    serial_num = response[start_idx:start_idx+8]  # INIT-xxx is 8 characters
+                    logger.info(f"Found valid device on {port}: {serial_num}")
+                    return serial_num
+            
+            return None
+            
+        except Exception as e:
+            # Silently fail for port scanning - only log if it's not a typical "port in use" error
+            if "PermissionError" not in str(type(e).__name__) and "could not open port" not in str(e).lower():
+                logger.error(f"Error validating device on {port}: {str(e)}")
+            return None
+        finally:
+            # Always close the temporary connection
+            if temp_serial and temp_serial.is_open:
+                try:
+                    temp_serial.close()
+                except:
+                    pass
+
+    def auto_connect(self):
+        """Automatically scan all ports and connect to the Init Synthesizer"""
+        logger.info("Starting auto-connect scan...")
+        
+        # Get all available ports
+        ports = self.serial_handler.get_com_ports()
+        
+        if not ports:
+            logger.warning("No serial ports found")
+            tkinter.messagebox.showwarning(
+                "No Ports Found",
+                "No serial ports detected. Please check your connections."
+            )
+            return
+        
+        logger.info(f"Scanning {len(ports)} port(s)...")
+        
+        # Try each port
+        for port in ports:
+            logger.info(f"Checking port: {port}")
+            
+            serial_num = self.validate_device(port)
+            
+            if serial_num:
+                # Found the device!
+                self.combobox_1.set(port)
+                logger.info(f"Successfully connected to Init Synthesizer ({serial_num}) on {port}")
+                
+                # Connect and load settings
+                self.connect_port()
+                
+                tkinter.messagebox.showinfo(
+                    "Device Found",
+                    f"Successfully connected to Init Synthesizer\nSerial Number: {serial_num}\nPort: {port}"
+                )
+                return
+        
+        # No device found
+        logger.warning("Init Synthesizer not found on any port")
+        tkinter.messagebox.showwarning(
+            "Device Not Found",
+            "Could not find Init Synthesizer on any available serial port.\n\nPlease check:\n- Device is powered on\n- USB cable is connected\n- Drivers are installed"
+        )
 
     def create_main_area(self):
         """Create scrollable main area"""
@@ -297,14 +403,14 @@ class App(customtkinter.CTk):
             text="Appearance Mode:",
             anchor="w"
         )
-        self.appearance_mode_label.grid(row=12, column=0, padx=20, pady=(10, 0))
+        self.appearance_mode_label.grid(row=13, column=0, padx=20, pady=(10, 0))
         
         self.appearance_mode_menu = customtkinter.CTkOptionMenu(
             self.sidebar_frame,
             values=["Light", "Dark", "System"],
             command=self.change_appearance_mode_event
         )
-        self.appearance_mode_menu.grid(row=13, column=0, padx=20, pady=(10, 10))
+        self.appearance_mode_menu.grid(row=14, column=0, padx=20, pady=(10, 10))
         
         # UI Scaling selection
         self.scaling_label = customtkinter.CTkLabel(
@@ -312,14 +418,14 @@ class App(customtkinter.CTk):
             text="UI Scaling:",
             anchor="w"
         )
-        self.scaling_label.grid(row=14, column=0, padx=20, pady=(10, 0))
+        self.scaling_label.grid(row=15, column=0, padx=20, pady=(10, 0))
         
         self.scaling_menu = customtkinter.CTkOptionMenu(
             self.sidebar_frame,
             values=["70%", "80%", "90%", "100%", "110%", "120%"],
             command=self.change_scaling_event
         )
-        self.scaling_menu.grid(row=15, column=0, padx=20, pady=(10, 20))
+        self.scaling_menu.grid(row=16, column=0, padx=20, pady=(10, 20))
 
     def save_preset(self):
         """Save current settings as a preset"""
@@ -329,7 +435,7 @@ class App(customtkinter.CTk):
 
             return
         
-        settings = self.read_system_parameters(update=False)
+        settings = self.read_system_parameters(update=True)
         current_write_protect = settings['write_protect']
 
         if current_write_protect:
@@ -413,7 +519,7 @@ class App(customtkinter.CTk):
             return
             
         try:
-            self.serial_handler.send_serial(ord('S'), ord('9'), ord('1'))  # Dummy command
+            #self.serial_handler.send_serial(ord('S'), ord('9'), ord('1'))  # Dummy command
 
             # delay 100ms
             time.sleep(0.1)
@@ -429,7 +535,7 @@ class App(customtkinter.CTk):
 
     def setup_preset_controls(self):
         """Set up preset saving and loading controls"""
-        # Preset controls starting at row 5
+        # Preset controls starting at row 6
         
         # Preset Label
         self.preset_label = customtkinter.CTkLabel(
@@ -437,7 +543,7 @@ class App(customtkinter.CTk):
             text="Preset Controls:",
             font=customtkinter.CTkFont(weight="bold")
         )
-        self.preset_label.grid(row=5, column=0, padx=20, pady=(10, 5))
+        self.preset_label.grid(row=6, column=0, padx=20, pady=(10, 5))
         
         # Preset selection combobox
         self.preset_values = ["Preset Slot 1", "Preset Slot 2", "Preset Slot 3", "Preset Slot 4", "Preset Slot 5"]
@@ -445,12 +551,12 @@ class App(customtkinter.CTk):
             self.sidebar_frame,
             values=self.preset_values
         )
-        self.preset_combobox.grid(row=6, column=0, padx=20, pady=(5, 10))
+        self.preset_combobox.grid(row=7, column=0, padx=20, pady=(5, 10))
         self.preset_combobox.set(self.preset_values[0])
         
         # Save and Load buttons in a frame
         self.preset_buttons_frame = customtkinter.CTkFrame(self.sidebar_frame)
-        self.preset_buttons_frame.grid(row=7, column=0, padx=20, pady=(0, 10))
+        self.preset_buttons_frame.grid(row=8, column=0, padx=20, pady=(0, 10))
         
         # Save preset button
         self.save_preset_button = customtkinter.CTkButton(
@@ -476,7 +582,7 @@ class App(customtkinter.CTk):
             text="Initialize Synth",
             command=self.initialize_synth
         )
-        self.initialize_button.grid(row=8, column=0, padx=20, pady=(5, 5))
+        self.initialize_button.grid(row=9, column=0, padx=20, pady=(5, 5))
         
         # Readback current settings
         self.readback_button = customtkinter.CTkButton(
@@ -484,7 +590,7 @@ class App(customtkinter.CTk):
             text="Load Current Settings",
             command=self.load_from_synth
         )
-        self.readback_button.grid(row=9, column=0, padx=20, pady=(5, 10))          
+        self.readback_button.grid(row=10, column=0, padx=20, pady=(5, 10))          
 
     def read_synth_parameters(self):
         MAX_RETRIES = 3
@@ -495,11 +601,9 @@ class App(customtkinter.CTk):
                 
                 # Send preset load command and wait for acknowledgment
                 self.serial_handler.send_serial(ord('P'), ord('5'), 0)
-                response = self.serial_handler.ser.read(3)
+                
+                time.sleep(0.01)
 
-                if not response or len(response) != 3:
-                    raise Exception("No valid response received")
-                    
                 # Wait for sync byte
                 sync = None
                 timeout_start = time.time()
@@ -675,13 +779,10 @@ class App(customtkinter.CTk):
         for attempt in range(MAX_RETRIES):
             try:
                 
-                self.serial_handler.send_serial(ord('S'), ord('9'), ord('1'))  # Dummy command
-
-                # delay 100ms
-                time.sleep(0.1)
-
-                # Send setting load command and wait for acknowledgment
+                # Send setting load command
                 self.serial_handler.send_serial(ord('S'), ord('0'), 0)
+
+                time.sleep(0.1)
                     
                 # Wait for sync byte
                 sync = None
@@ -731,13 +832,15 @@ class App(customtkinter.CTk):
                 }
                 offset += 8
 
+                received_checksum = data_buffer[offset]
+
                 # Update system parameters or return them back to be read later
                 if update:
                     self.settings_frame.settings_frame.set_values(system_settings)
                 else:
                     return system_settings
                 
-                return True
+                return system_settings
                 
             except Exception as e:
                 print(f"Attempt {attempt + 1} failed: {str(e)}")
@@ -793,10 +896,37 @@ class App(customtkinter.CTk):
     def connect_port(self):
         """Connect to selected serial port"""
         port = self.combobox_1.get().strip()
-        self.serial_handler.connect_with_port(port)
-
-        self.load_from_synth()
-        self.read_system_parameters(update=True)
+        
+        # Check if a valid port is selected
+        if not port or port == "Scan ports...":
+            tkinter.messagebox.showerror(
+                "No Port Selected",
+                "Please select a serial port from the dropdown menu.\n\nClick 'Scan Serial Ports' to refresh the list."
+            )
+            logger.error("Connection attempt failed: No port selected")
+            return
+        
+        # Attempt to connect
+        connection_success = self.serial_handler.connect_with_port(port)
+        
+        if not connection_success:
+            tkinter.messagebox.showerror(
+                "Connection Failed",
+                f"Failed to connect to {port}\n\nPlease check:\n- Device is connected\n- Port is not in use by another application\n- You have permission to access the port"
+            )
+            logger.error(f"Connection attempt failed on port: {port}")
+            return
+        
+        # Connection successful, load settings
+        try:
+            self.load_from_synth()
+            self.read_system_parameters(update=True)
+        except Exception as e:
+            tkinter.messagebox.showwarning(
+                "Connection Established",
+                f"Connected to {port}, but failed to load settings:\n{str(e)}\n\nYou may need to reconnect the synthesizer or connect to a different port."
+            )
+            logger.warning(f"Connected to {port} but failed to load settings: {str(e)}")
 
     def send_manual_command(self):
         """Send manual command through serial port"""

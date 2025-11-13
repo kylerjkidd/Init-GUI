@@ -65,7 +65,7 @@ class SettingsFrame(customtkinter.CTkFrame):
 
         self.midi_transmit_polarity_checkbox = customtkinter.CTkCheckBox(
             settings_frame,
-            text="Invert MIDI Transmit"
+            text="Invert MIDI Transmit Polarity"
         )
 
         self.midi_transmit_polarity_checkbox.grid(row=4, column=0, columnspan=2, padx=10, pady=5, sticky="w")
@@ -94,10 +94,10 @@ class SettingsFrame(customtkinter.CTkFrame):
         )
         self.submit_settings_button.grid(row=5, column=0, columnspan=2, padx=10, pady=10, sticky="w")
 
-        # Read Parameters button
+        # Load Settings button
         self.read_params_button = customtkinter.CTkButton(
             settings_frame,
-            text="Read Parameters",
+            text="Load Settings",
             command=lambda: self.read_parameters(update=True),
             fg_color="transparent",
             border_width=2,
@@ -173,10 +173,11 @@ class SettingsFrame(customtkinter.CTkFrame):
             current_write_protect = settings['write_protect']
             current_midi_channel = settings['midi_channel']
 
-            time.sleep(0.01) # delay 10ms
+            time.sleep(0.25) # delay 10ms
 
             if current_write_protect:
                 midi_channel = current_midi_channel
+                logger.error("Write protect enabled, MIDI channel not saved")
             else:
                 midi_channel = int(self.midi_channel_menu.get()) - 1
 
@@ -202,10 +203,10 @@ class SettingsFrame(customtkinter.CTkFrame):
             self.serial_handler.send_serial(ord('S'), ord('4'), values['midi_tx_pol'])
             time.sleep(0.01)  # delay 10ms
 
-            self.serial_handler.send_serial(ord('S'), ord('5'), 0) # enable responses
-
             # Readback values
             self.read_parameters(update=True)
+
+            self.serial_handler.send_serial(ord('S'), ord('5'), 0) # enable responses
             
             print("Settings values sent:", values)
             logger.info("Sent Settings values: " + str(values))

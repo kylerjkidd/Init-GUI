@@ -74,7 +74,7 @@ class FreqModFrame(customtkinter.CTkFrame):
             if idx == 0 or idx == 2:
                 group_label = customtkinter.CTkLabel(
                     control_frame,
-                    text=f"FM{idx//2 + 1}",
+                    text=f"FM Oscillator {idx//2 + 1}",
                     font=("Helvetica", 12, "bold")
                 )
                 group_label.grid(row=2, column=idx, columnspan=2, pady=(0, 5))
