@@ -30,7 +30,8 @@ class SerialHandler:
             )
             
             # Set buffer sizes (adjust these values based on your needs)
-            self.ser.set_buffer_size(rx_size=64, tx_size=64)
+            if hasattr(self.ser, 'set_buffer_size'):  # Windows only in pyserial
+                self.ser.set_buffer_size(rx_size=64, tx_size=64)
             
             print(f"Serial connection opened on {com_port} with baud rate {baud_rate}")
             logger.info("Serial connection opened on " + str(com_port) + " with baud rate: " + str(baud_rate))
